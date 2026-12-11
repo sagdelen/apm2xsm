@@ -34,7 +34,12 @@ try {
 
   const result = await browser.$("~42 - Google'da Ara");
   await result.waitForExist({timeout: 180_000});
-  const resultUrl = await result.getAttribute('value');
+  let resultUrl;
+  await browser.waitUntil(async () => {
+    resultUrl = await browser.getUrl();
+    const url = new URL(resultUrl);
+    return url.pathname === '/search' && url.searchParams.has('q');
+  }, {timeout: 180_000, timeoutMsg: 'Google result URL did not load'});
   assert.ok(resultUrl, 'Google result webview has no URL');
   const parsedUrl = new URL(resultUrl);
   assert.match(parsedUrl.hostname, /^www\.google\.com(?:\.tr)?$/);

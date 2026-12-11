@@ -1,12 +1,45 @@
 {
-  "name": "apm2xsm",
+  "name": "appium-apm2xsm-driver",
   "version": "0.0.0",
   "private": true,
-  "description": "Experimental Appium driver project for x86sim",
+  "description": "Experimental Appium driver for x86sim",
   "license": "MIT",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "appium": {
+    "driverName": "apm2xsm",
+    "automationName": "Apm2xsm",
+    "platformNames": [
+      "iOS"
+    ],
+    "mainClass": "Apm2xsmDriver"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run test:unit",
+    "test:unit": "vitest run tests/unit",
+    "test:e2e": "node tests/e2e/safari-search.mjs"
+  },
   "engines": {
-    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+    "node": "^22.23.4 || ^24.22.1 || >=26.12.1",
+    "npm": ">=10"
+  },
+  "peerDependencies": {
+    "appium": "^4.0.2"
+  },
+  "dependencies": {
+    "@appium/base-driver": "^11.0.2"
+  },
+  "devDependencies": {
+    "appium": "4.0.2",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4",
+    "webdriverio": "10.2.0"
   },
   "repository": {
     "type": "git",

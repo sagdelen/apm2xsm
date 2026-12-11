@@ -4,8 +4,9 @@ An experimental Appium driver project intended to run WebdriverIO and other
 Appium tests against [x86sim](https://github.com/x86sim/x86sim) iOS simulators
 on Linux.
 
-> **Status: not implemented.** There is no working driver, installation
-> procedure, or compatibility guarantee yet.
+> **Status: experimental M1 proof of concept.** A narrow Safari search has
+> been exercised through WebdriverIO, Appium and x86sim. This is not a
+> general-purpose XCUITest replacement or a compatibility guarantee.
 
 ## Goal
 
@@ -26,6 +27,50 @@ The first two milestones are proofs of concept, not evidence of full driver
 compatibility or production readiness. An MCP server or browser viewer is not
 intended to be required to run tests.
 
+## M1 Safari proof of concept
+
+The test needs Linux x86-64, Node.js and npm matching `package.json`,
+Appium 4.0.2, x86sim on `PATH`, and a running, interactable iOS simulator
+with Safari and network access. The device must already exist and be booted;
+the driver does not create, boot, or install simulator components. On Windows,
+run these commands in a compatible WSL2 Linux distribution.
+
+From the repository root, use a separate Appium home to avoid changing other
+Appium drivers:
+
+```sh
+npm ci
+npm run build
+export APPIUM_HOME="$HOME/.local/share/apm2xsm"
+./node_modules/.bin/appium driver install --source=local "$PWD"
+./node_modules/.bin/appium --address 127.0.0.1 --port 4723
+```
+
+In another terminal, with the same Node environment and a running device
+named `apm2xsm-m1`:
+
+```sh
+npm run test:e2e
+EXPECTED_QUERY=43 npm run test:e2e  # intentionally exits nonzero
+```
+
+Set `X86SIM_PHONE` to use another device name or `APPIUM_PORT` if the server
+uses a different port. The test visits Google, searches for `42`, and checks
+the result webview URL's query. It denies a Safari location permission prompt
+if present. It depends on Google's Turkish UI labels and accessibility tree,
+which can change; external network or site changes can cause failures.
+No MCP server or browser viewer is required.
+
+The driver currently supports only the commands needed for this proof:
+HTTP(S) navigation, exact accessibility-id lookup, click, text input, return
+key actions, element text/value and basic displayed-state checks. It operates
+on x86sim accessibility snapshots, not a WebDriver web context. Other locator
+strategies, gestures, app lifecycle, arbitrary browser automation, parallel
+access from separate Appium processes, and XCUITest compatibility have **not**
+been established. Unsupported behavior may return an error.
+
+For development, run `npm run lint`, `npm run build`, and `npm run test:unit`.
+
 ## Project boundaries
 
 This project is independent of Appium and x86sim. It does not contain or
@@ -36,8 +81,7 @@ Simbox is not intended to be required.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). The project is at the initial planning
-stage, so there is no development or test command yet.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

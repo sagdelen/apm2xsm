@@ -1,4 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {access, writeFile} from 'node:fs/promises';
+import {dirname} from 'node:path';
 import {Apm2xsmDriver} from '../../src/index.js';
 
 const elementKey = 'element-6066-11e4-a52e-4f735466cecf';
@@ -95,6 +97,56 @@ describe('Apm2xsmDriver', () => {
     run.mockRejectedValueOnce(new Error('simulator unavailable') as never);
     await expect(driver.createSession(caps)).rejects.toThrow('simulator unavailable');
     await expect(driver.createSession(caps)).resolves.toBeDefined();
+  });
+
+  it('launches a bundle and invalidates handles from the previous app', async () => {
+    const {driver, run} = makeDriver();
+    await driver.createSession(caps);
+    const id = (await driver.findElement('accessibility id', 'q'))[elementKey];
+    await driver.activateApp('com.example.catalog');
+    expect(run).toHaveBeenLastCalledWith('launch', 'com.example.catalog');
+    await expect(driver.getText(id)).rejects.toMatchObject({error: 'stale element reference'});
+  });
+
+  it('starts a fresh app process when a bundle is specified at session creation', async () => {
+    const {driver, run} = makeDriver();
+    await driver.createSession({
+      ...caps, alwaysMatch: {...caps.alwaysMatch, 'appium:bundleId': 'com.example.catalog'},
+    });
+    expect(run).toHaveBeenLastCalledWith('launch', '--terminate-running-process', 'com.example.catalog');
+  });
+
+  it('finds an unlabeled native text field without matching other roles', async () => {
+    const {driver, run} = makeDriver();
+    await driver.createSession(caps);
+    run.mockResolvedValue(makeSnapshot([search, {ref: 'e2', role: 'textfield', value: 'draft'}]) as never);
+    const matches = await driver.findElements('class name', 'XCUIElementTypeTextField');
+    expect(matches).toHaveLength(1);
+    expect(await driver.getAttribute('value', matches[0][elementKey])).toBe('draft');
+    await expect(driver.findElement('class name', 'XCUIElementTypeButton')).rejects.toMatchObject({error: 'invalid selector'});
+  });
+
+  it.each(['--help', 'com.example/other', ''])('rejects malformed bundle %j without executing it', async (bundle) => {
+    const {driver, run} = makeDriver();
+    await driver.createSession(caps);
+    run.mockClear();
+    await expect(driver.activateApp(bundle)).rejects.toMatchObject({error: 'invalid argument'});
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('validates screenshot and removes staging directory (PNG: %s)', async (valid) => {
+    const {driver, run} = makeDriver();
+    await driver.createSession(caps);
+    const bytes = Buffer.from(valid ? '89504e470d0a1a0a00' : '000102', 'hex');
+    let path = '';
+    run.mockImplementationOnce(async (_command, file) => {
+      path = String(file);
+      await writeFile(path, bytes);
+      return '' as never;
+    });
+    if (valid) await expect(driver.getScreenshot()).resolves.toBe(bytes.toString('base64'));
+    else await expect(driver.getScreenshot()).rejects.toThrow('did not produce a PNG');
+    await expect(access(dirname(path))).rejects.toMatchObject({code: 'ENOENT'});
   });
 
   it('fails session creation when the executable cannot be started', async () => {

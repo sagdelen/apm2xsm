@@ -23,7 +23,8 @@
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "npm run test:unit",
     "test:unit": "vitest run tests/unit",
-    "test:e2e": "node tests/e2e/safari-search.mjs"
+    "test:e2e": "node tests/e2e/safari-search.mjs",
+    "test:e2e:catalog": "node tests/e2e/uikit-catalog.mjs"
   },
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1",

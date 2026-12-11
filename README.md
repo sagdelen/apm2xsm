@@ -4,8 +4,8 @@ An experimental Appium driver project intended to run WebdriverIO and other
 Appium tests against [x86sim](https://github.com/x86sim/x86sim) iOS simulators
 on Linux.
 
-> **Status: experimental M1 proof of concept.** A narrow Safari search has
-> been exercised through WebdriverIO, Appium and x86sim. This is not a
+> **Status: experimental proof of concept.** A Safari search and a native
+> UIKitCatalog workflow have been exercised through WebdriverIO, Appium and x86sim. This is not a
 > general-purpose XCUITest replacement or a compatibility guarantee.
 
 ## Goal
@@ -61,13 +61,43 @@ if present. It depends on Google's Turkish UI labels and accessibility tree,
 which can change; external network or site changes can cause failures.
 No MCP server or browser viewer is required.
 
-The driver currently supports only the commands needed for this proof:
+The Safari proof uses:
 HTTP(S) navigation, exact accessibility-id lookup, click, text input, return
 key actions, element text/value and basic displayed-state checks. It operates
 on x86sim accessibility snapshots, not a WebDriver web context. Other locator
 strategies, gestures, app lifecycle, arbitrary browser automation, parallel
 access from separate Appium processes, and XCUITest compatibility have **not**
 been established. Unsupported behavior may return an error.
+
+## M2 native UIKitCatalog scenario
+
+Use the [Appium UIKitCatalog v4.0.5 simulator release](https://github.com/appium/ios-uicatalog/releases/tag/v4.0.5)
+(upstream repository license: Apache-2.0). `UIKitCatalog-iphonesimulator.zip` has
+SHA-256 `6708c9cbdf28bf69b45b10b2cfd53e98c998ad011315bb21b1815399f6a8387e`
+and contains an ARM64 simulator slice. The app is not bundled here.
+
+Verify the archive checksum, extract it, and install the app on a running
+test simulator. Start Appium as above, then run:
+
+```sh
+x86sim --phone apm2xsm-m2 install /path/to/UIKitCatalog.app
+DEMO_SCREENSHOTS_DIR=/path/to/new/evidence-directory npm run test:e2e:catalog
+EXPECTED_CATALOG_TITLE=Wrong npm run test:e2e:catalog
+```
+
+The second run deliberately exits with an assertion error for the final
+catalog title. The six steps are: open the catalog, open Alert Views, open
+the empty Text Entry modal, enter and verify text, confirm dismissal, and
+return to the catalog. When requested, each verified step writes a PNG via
+the WebDriver screenshot route. The same `X86SIM_PHONE` and `APPIUM_PORT`
+overrides apply. Verified on x86sim 0.12.8, iOS 27.2 and Appium 4.0.2.
+
+For this native path, `appium:bundleId` starts a fresh process for an app
+already installed on the simulator; it does not clear app data.
+`activateApp` launches or foregrounds an installed bundle without requesting
+a restart. The class-name locator currently supports only
+`XCUIElementTypeTextField`, mapped to x86sim's native `textfield` role.
+These are limited additions, not a general app lifecycle or locator API.
 
 For development, run `npm run lint`, `npm run build`, and `npm run test:unit`.
 

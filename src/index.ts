@@ -1,5 +1,8 @@
 import {execFile} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {BaseDriver, errors} from '@appium/base-driver';
 
@@ -8,6 +11,7 @@ const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
 const constraints = {
   deviceName: {presence: true, isString: true},
   automationName: {presence: true, isString: true},
+  bundleId: {isString: true},
   x86simExecutable: {isString: true},
   x86simTimeoutMs: {isNumber: true},
 } as const;
@@ -50,9 +54,15 @@ function identity(element: ElementSnapshot): string {
   return JSON.stringify([element.ref, element.oid ?? null, element.key ?? null, element.pid ?? null]);
 }
 
+function validateBundleId(bundleId: string): void {
+  if (typeof bundleId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9][A-Za-z0-9-]*)+$/.test(bundleId)) {
+    throw new errors.InvalidArgumentError('Expected an iOS bundle identifier');
+  }
+}
+
 export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   desiredCapConstraints = constraints;
-  locatorStrategies = ['accessibility id'];
+  locatorStrategies = ['accessibility id', 'class name'];
   private device = '';
   private executable = 'x86sim';
   private commandTimeout = 30_000;
@@ -62,7 +72,8 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   async createSession(caps: Parameters<BaseDriver<typeof constraints>['createSession']>[0]) {
     const result = await super.createSession(caps);
     try {
-      const {deviceName, automationName, x86simExecutable, x86simTimeoutMs} = this.caps;
+      const {deviceName, automationName, bundleId, x86simExecutable, x86simTimeoutMs} = this.caps;
+      if (bundleId !== undefined) validateBundleId(bundleId);
       if (!deviceName.trim()) {
         throw new errors.SessionNotCreatedError('appium:deviceName must name an x86sim device');
       }
@@ -84,6 +95,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       activeDevices.add(this.device);
       this.ownsDevice = true;
       await this.snapshot();
+      if (bundleId !== undefined) await this.run('launch', '--terminate-running-process', bundleId);
       return result;
     } catch (error) {
       await this.deleteSession();
@@ -150,12 +162,19 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   async findElOrEls(strategy: string, selector: string, multiple: boolean, context?: unknown): Promise<WebElement | WebElement[]>;
   async findElOrEls(strategy: string, selector: string, multiple: boolean, context?: unknown): Promise<WebElement | WebElement[]> {
     if (context !== undefined) throw new errors.NotYetImplementedError('Scoped element searches are not supported');
-    if (strategy !== 'accessibility id') throw new errors.InvalidSelectorError(`Unsupported locator strategy: ${strategy}`);
-    if (typeof selector !== 'string') throw new errors.InvalidSelectorError('Accessibility id must be a string');
+    if (strategy !== 'accessibility id' && strategy !== 'class name') {
+      throw new errors.InvalidSelectorError(`Unsupported locator strategy: ${strategy}`);
+    }
+    if (typeof selector !== 'string') throw new errors.InvalidSelectorError('Selector must be a string');
+    if (strategy === 'class name' && selector !== 'XCUIElementTypeTextField') {
+      throw new errors.InvalidSelectorError(`Unsupported native class: ${selector}`);
+    }
     const deadline = Date.now() + (this.implicitWaitMs ?? 0);
     let matches: ElementSnapshot[];
     do {
-      matches = (await this.snapshot()).elements.filter((el) => el.id === selector || el.label === selector);
+      matches = (await this.snapshot()).elements.filter((el) => strategy === 'class name'
+        ? el.role === 'textfield'
+        : el.id === selector || el.label === selector);
       if (matches.length || Date.now() >= deadline) break;
       await new Promise((resolve) => setTimeout(resolve, Math.min(250, deadline - Date.now())));
     } while (true);
@@ -243,6 +262,27 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
     if (!webview?.value) throw new errors.UnknownError('No Safari webview URL in snapshot');
     if (webview.value.endsWith('…')) throw new errors.UnknownError('x86sim truncated the Safari webview URL');
     return webview.value;
+  }
+
+  async activateApp(bundleId: string): Promise<void> {
+    validateBundleId(bundleId);
+    this.elements.clear();
+    await this.run('launch', bundleId);
+  }
+
+  async getScreenshot(): Promise<string> {
+    const directory = await mkdtemp(join(tmpdir(), 'apm2xsm-'));
+    try {
+      const path = join(directory, 'screen.png');
+      await this.run('screenshot', path);
+      const png = await readFile(path);
+      if (png.length <= 8 || !png.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
+        throw new errors.UnknownError('x86sim did not produce a PNG screenshot');
+      }
+      return png.toString('base64');
+    } finally {
+      await rm(directory, {recursive: true});
+    }
   }
 
   async performActions(sequences: ActionSequence[]): Promise<void> {

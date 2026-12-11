@@ -1,0 +1,14 @@
+node_modules/
+coverage/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+*.xip
+*.ipa
+*.app/
+*.xcresult/
+*.mobileprovision
+*.p12

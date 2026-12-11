@@ -1,0 +1,15 @@
+{
+  "name": "apm2xsm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Experimental Appium driver project for x86sim",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sagdelen/apm2xsm.git"
+  }
+}

@@ -99,7 +99,9 @@ overrides apply. Verified on x86sim 0.12.8, iOS 27.2 and Appium 4.0.2.
 For this native path, `appium:bundleId` starts a fresh process for an app
 already installed on the simulator; it does not clear app data.
 `activateApp` launches or foregrounds an installed bundle without requesting
-a restart. `isAppInstalled` checks x86sim's installed flag; offloaded-app
+a restart. `terminateApp` terminates a running installed bundle, returns
+false if it is stopped, and errors if it is missing. `isAppInstalled` checks
+x86sim's installed flag; termination races and offloaded-app
 semantics have not been verified. Class-name lookup maps
 `XCUIElementTypeTextField` and `XCUIElementTypeButton` to x86sim's
 `textfield` and `button` snapshot roles, respectively, not native XCTest queries.

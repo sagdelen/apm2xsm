@@ -29,7 +29,7 @@ No stock macOS/XCUITest comparison has run yet.
 | Stale element reference, clear | Live, partial | Replaced handles are detected in unit tests. Clear focuses the element and sends select-all/delete; it cleared the UIKitCatalog alert text field live, but behavior across other controls is unverified. |
 | Text input and W3C actions | Live, partial | UIKitCatalog text entry, single-source key down/up for `42`, and Safari Return were exercised. A pointer source was rejected live; pointer actions, held keys and multi-touch are unsupported. |
 | Screenshot | Live, partial | The UIKitCatalog demo exercised the screenshot endpoint in all six steps. Element screenshots, recording and streaming are not implemented. |
-| App lifecycle commands | Live, partial | `isAppInstalled` checks x86sim's installed flag; UIKitCatalog and a missing bundle were checked. `activateApp` launches or foregrounds an installed bundle (unit-tested). App state, termination, install/remove and `mobile:` equivalents remain unsupported. Offloaded-app semantics are unverified. |
+| App lifecycle commands | Live, partial | `isAppInstalled` checks x86sim's installed flag. `terminateApp` returns true for a running installed app, false when stopped, and errors when absent; `activateApp` relaunches it. These cases were exercised with UIKitCatalog. App state, install/remove and `mobile:` equivalents remain unsupported. Offloaded-app semantics and termination races are unverified. |
 | Native context routes | Live, partial | List and current context return only `NATIVE_APP`. Switching to it is idempotent; another context fails. There is no `fullContextList`, `mobile: getContexts` or BiDi context support. |
 | Safari URL commands | Live, partial | HTTP(S) navigation and reading a URL from a Safari accessibility snapshot; M1 verifies `q=42`. These commands do not attach a Safari web context. |
 | Web/hybrid automation | Unsupported | No Web Inspector attachment, DOM JavaScript, `WEBVIEW` discovery/switching, or `appium:autoWebview`. |
@@ -67,6 +67,7 @@ device, run:
 npm run test:unit
 X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:context
 X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:session
+X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:lifecycle
 X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:catalog
 X86SIM_PHONE=apm2xsm-m2 npm run test:e2e
 ```

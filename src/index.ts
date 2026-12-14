@@ -299,7 +299,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
     await this.run('launch', bundleId);
   }
 
-  async isAppInstalled(bundleId: string): Promise<boolean> {
+  private async appStatus(bundleId: string): Promise<{installed: boolean; running: boolean}> {
     validateBundleId(bundleId);
     const output = await this.run('app-state', bundleId, '--json');
     let data: unknown;
@@ -309,10 +309,24 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       throw new errors.UnknownError('x86sim app-state returned invalid JSON');
     }
     if (!data || typeof data !== 'object' || !('apps' in data) || !Array.isArray(data.apps) ||
-        data.apps.length !== 1 || data.apps[0]?.bundle_id !== bundleId || typeof data.apps[0]?.installed !== 'boolean') {
+        data.apps.length !== 1 || data.apps[0]?.bundle_id !== bundleId ||
+        typeof data.apps[0]?.installed !== 'boolean' || typeof data.apps[0]?.running !== 'boolean') {
       throw new errors.UnknownError('x86sim app-state has an invalid schema');
     }
-    return data.apps[0].installed;
+    return {installed: data.apps[0].installed, running: data.apps[0].running};
+  }
+
+  async isAppInstalled(bundleId: string): Promise<boolean> {
+    return (await this.appStatus(bundleId)).installed;
+  }
+
+  async terminateApp(bundleId: string): Promise<boolean> {
+    const {installed, running} = await this.appStatus(bundleId);
+    if (!installed) throw new errors.UnknownError(`App ${bundleId} is not installed`);
+    if (!running) return false;
+    await this.run('terminate', bundleId);
+    this.elements.clear();
+    return true;
   }
 
   async getScreenshot(): Promise<string> {

@@ -140,8 +140,8 @@ describe('Apm2xsmDriver', () => {
     const {driver, run} = makeDriver();
     await driver.createSession(caps);
     const bundle = 'com.example.catalog';
-    run.mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: true}]}) as never)
-      .mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: false}]}) as never)
+    run.mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: true, running: true}]}) as never)
+      .mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: false, running: false}]}) as never)
       .mockResolvedValueOnce('not json' as never)
       .mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: 'com.example.other', installed: true}]}) as never);
     expect(await driver.isAppInstalled(bundle)).toBe(true);
@@ -149,6 +149,22 @@ describe('Apm2xsmDriver', () => {
     await expect(driver.isAppInstalled(bundle)).rejects.toThrow('invalid JSON');
     await expect(driver.isAppInstalled(bundle)).rejects.toThrow('invalid schema');
     await expect(driver.isAppInstalled('--help')).rejects.toMatchObject({error: 'invalid argument'});
+  });
+
+  it('terminates a running installed app and reports stopped or missing apps', async () => {
+    const {driver, run} = makeDriver();
+    await driver.createSession(caps);
+    const bundle = 'com.example.catalog';
+    const id = (await driver.findElement('accessibility id', 'q'))[elementKey];
+    run.mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: true, running: true}]}) as never)
+      .mockResolvedValueOnce('' as never)
+      .mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: true, running: false}]}) as never)
+      .mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: false, running: false}]}) as never);
+    expect(await driver.terminateApp(bundle)).toBe(true);
+    expect(run).toHaveBeenCalledWith('terminate', bundle);
+    await expect(driver.getText(id)).rejects.toMatchObject({error: 'stale element reference'});
+    expect(await driver.terminateApp(bundle)).toBe(false);
+    await expect(driver.terminateApp(bundle)).rejects.toThrow('is not installed');
   });
 
   it('starts a fresh app process when a bundle is specified at session creation', async () => {

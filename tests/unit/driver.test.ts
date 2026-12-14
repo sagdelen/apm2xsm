@@ -114,6 +114,19 @@ describe('Apm2xsmDriver', () => {
     await expect(driver.createSession(caps)).resolves.toBeDefined();
   });
 
+  it.each([
+    ['app', '/tmp/app.app'],
+    ['noReset', true],
+    ['fullReset', true],
+  ])('rejects unsupported %s before touching the device', async (name, value) => {
+    const {driver, run} = makeDriver();
+    await expect(driver.createSession({
+      ...caps, alwaysMatch: {...caps.alwaysMatch, [`appium:${name}`]: value},
+    })).rejects.toMatchObject({error: 'session not created'});
+    expect(run).not.toHaveBeenCalled();
+    await expect(driver.createSession(caps)).resolves.toBeDefined();
+  });
+
   it('launches a bundle and invalidates handles from the previous app', async () => {
     const {driver, run} = makeDriver();
     await driver.createSession(caps);

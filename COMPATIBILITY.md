@@ -19,9 +19,9 @@ No stock macOS/XCUITest comparison has run yet.
 |---|---|---|
 | W3C session creation/deletion | Live, partial | Appium selects `Apm2xsm`, not `XCUITest`. `platformName: iOS` and an `appium:deviceName` naming an already running x86sim device were used by the smoke tests. |
 | `appium:bundleId` at startup | Live, partial | Launches a fresh process for an installed bundle without erasing app data. UIKitCatalog was launched this way. |
-| Install and reset capabilities | Unsupported | `appium:app`, `appium:noReset`, and `appium:fullReset` do not provide XCUITest install/reset semantics. Install the sample app out of band. |
+| Install and reset capabilities | Unsupported | `appium:app`, `appium:noReset: true`, and `appium:fullReset: true` are rejected. Install the sample app out of band. Omitted or false reset flags do not provide XCUITest reset semantics: app data is not cleared. |
 | Device selection and provisioning | Partial | `appium:deviceName` is the x86sim device name; no XCUITest UDID, simulator boot/provisioning, real-device or WDA setup. `appium:x86simExecutable` and `appium:x86simTimeoutMs` are local extension capabilities. |
-| Session/device isolation | Partial | The driver guards concurrent ownership within a process; multi-process and multi-device behavior has not been verified. |
+| Session/device isolation | Live, partial | A second session using the same device name in one Appium process is rejected; failed creation and deletion permit a later session. Aliases, multi-process and multi-device behavior have not been verified. |
 | Accessibility ID | Live, partial | Exact match of a snapshot ID or label, not XCTest's native query behavior. Both app and Safari scenarios use it. |
 | Class name | Live, partial | Only `XCUIElementTypeTextField`; mapped to `textfield` and verified in UIKitCatalog. |
 | Other and scoped selectors | Unsupported | No XPath, iOS predicate or class chain, separate `id`/`name` strategies, CSS/DOM selectors, or searches under an element. |
@@ -66,14 +66,17 @@ device, run:
 ```sh
 npm run test:unit
 X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:context
+X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:session
 X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:catalog
 X86SIM_PHONE=apm2xsm-m2 npm run test:e2e
 ```
 
 Set `APPIUM_PORT` for a non-default server port. The context probe checks the
 list, the current context, an idempotent native switch, and rejection of an
-absent web context. The catalog and Safari tests also have deliberate failure
-controls documented in the README. Run these sequentially on any one device.
+absent web context. The session probe intentionally attempts unsupported capabilities, a nonexistent
+executable, and a conflicting session; their expected errors appear in WDIO's
+output. The catalog and Safari tests also have deliberate failure controls
+documented in the README. Run these sequentially on any one device.
 
 For a future reference comparison, use a supported macOS/Xcode host, install
 `xcuitest@13.9.3` into a separate Appium home with Appium 4.0.2, boot a matching

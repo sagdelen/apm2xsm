@@ -73,7 +73,13 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   async createSession(caps: Parameters<BaseDriver<typeof constraints>['createSession']>[0]) {
     const result = await super.createSession(caps);
     try {
-      const {deviceName, automationName, bundleId, x86simExecutable, x86simTimeoutMs} = this.caps;
+      const {deviceName, automationName, bundleId, x86simExecutable, x86simTimeoutMs, app, noReset, fullReset} = this.caps;
+      if (app !== undefined) {
+        throw new errors.SessionNotCreatedError('appium:app installation is not supported; install the app separately');
+      }
+      if (noReset === true || fullReset === true) {
+        throw new errors.SessionNotCreatedError('appium:noReset and appium:fullReset semantics are not supported');
+      }
       if (bundleId !== undefined) validateBundleId(bundleId);
       if (!deviceName.trim()) {
         throw new errors.SessionNotCreatedError('appium:deviceName must name an x86sim device');

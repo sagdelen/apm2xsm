@@ -101,6 +101,8 @@ already installed on the simulator; it does not clear app data.
 a restart. The class-name locator currently supports only
 `XCUIElementTypeTextField`, mapped to x86sim's native `textfield` role.
 These are limited additions, not a general app lifecycle or locator API.
+`appium:app`, `appium:noReset: true`, and `appium:fullReset: true` are rejected;
+omitting reset capabilities or setting them to false does not clear app data.
 
 For development, run `npm run lint`, `npm run build`, and `npm run test:unit`.
 

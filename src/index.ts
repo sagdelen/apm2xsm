@@ -9,6 +9,10 @@ import {BaseDriver, errors} from '@appium/base-driver';
 const execFileAsync = promisify(execFile);
 const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
 const NATIVE_CONTEXT = 'NATIVE_APP';
+const nativeClassRoles = new Map([
+  ['XCUIElementTypeTextField', 'textfield'],
+  ['XCUIElementTypeButton', 'button'],
+]);
 const constraints = {
   deviceName: {presence: true, isString: true},
   automationName: {presence: true, isString: true},
@@ -173,14 +177,15 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       throw new errors.InvalidSelectorError(`Unsupported locator strategy: ${strategy}`);
     }
     if (typeof selector !== 'string') throw new errors.InvalidSelectorError('Selector must be a string');
-    if (strategy === 'class name' && selector !== 'XCUIElementTypeTextField') {
+    const classRole = nativeClassRoles.get(selector);
+    if (strategy === 'class name' && classRole === undefined) {
       throw new errors.InvalidSelectorError(`Unsupported native class: ${selector}`);
     }
     const deadline = Date.now() + (this.implicitWaitMs ?? 0);
     let matches: ElementSnapshot[];
     do {
       matches = (await this.snapshot()).elements.filter((el) => strategy === 'class name'
-        ? el.role === 'textfield'
+        ? el.role === classRole
         : el.id === selector || el.label === selector);
       if (matches.length || Date.now() >= deadline) break;
       await new Promise((resolve) => setTimeout(resolve, Math.min(250, deadline - Date.now())));

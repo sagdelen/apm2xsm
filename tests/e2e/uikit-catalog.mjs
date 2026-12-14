@@ -38,6 +38,15 @@ try {
   assert.equal(await browser.isAppInstalled('com.example.apm2xsm.missing'), false);
   await assert.rejects(browser.isAppInstalled('--help'), /Expected an iOS bundle identifier/);
   await visible(`~${alerts}`);
+  const buttons = await browser.$$('XCUIElementTypeButton');
+  let foundAlerts = false;
+  for (const button of buttons) {
+    if (await button.getText() === alerts) {
+      foundAlerts = true;
+      break;
+    }
+  }
+  assert.ok(foundAlerts, 'Button class did not include Alert Views');
   await step('01-catalog');
 
   await (await visible(`~${alerts}`)).click();

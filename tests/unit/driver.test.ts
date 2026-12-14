@@ -159,14 +159,19 @@ describe('Apm2xsmDriver', () => {
     expect(run).toHaveBeenLastCalledWith('launch', '--terminate-running-process', 'com.example.catalog');
   });
 
-  it('finds an unlabeled native text field without matching other roles', async () => {
+  it('finds supported native classes without matching other roles', async () => {
     const {driver, run} = makeDriver();
     await driver.createSession(caps);
-    run.mockResolvedValue(makeSnapshot([search, {ref: 'e2', role: 'textfield', value: 'draft'}]) as never);
+    run.mockResolvedValue(makeSnapshot([
+      search, {ref: 'e2', role: 'textfield', value: 'draft'}, {ref: 'e3', role: 'button', label: 'OK'},
+    ]) as never);
     const matches = await driver.findElements('class name', 'XCUIElementTypeTextField');
     expect(matches).toHaveLength(1);
     expect(await driver.getAttribute('value', matches[0][elementKey])).toBe('draft');
-    await expect(driver.findElement('class name', 'XCUIElementTypeButton')).rejects.toMatchObject({error: 'invalid selector'});
+    const buttons = await driver.findElements('class name', 'XCUIElementTypeButton');
+    expect(buttons).toHaveLength(1);
+    expect(await driver.getText(buttons[0][elementKey])).toBe('OK');
+    await expect(driver.findElement('class name', 'XCUIElementTypeStaticText')).rejects.toMatchObject({error: 'invalid selector'});
   });
 
   it.each(['--help', 'com.example/other', ''])('rejects malformed bundle %j without executing it', async (bundle) => {

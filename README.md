@@ -100,8 +100,9 @@ For this native path, `appium:bundleId` starts a fresh process for an app
 already installed on the simulator; it does not clear app data.
 `activateApp` launches or foregrounds an installed bundle without requesting
 a restart. `isAppInstalled` checks x86sim's installed flag; offloaded-app
-semantics have not been verified. The class-name locator currently supports only
-`XCUIElementTypeTextField`, mapped to x86sim's native `textfield` role.
+semantics have not been verified. Class-name lookup maps
+`XCUIElementTypeTextField` and `XCUIElementTypeButton` to x86sim's
+`textfield` and `button` snapshot roles, respectively, not native XCTest queries.
 These are limited additions, not a general app lifecycle or locator API.
 `appium:app`, `appium:noReset: true`, and `appium:fullReset: true` are rejected;
 omitting reset capabilities or setting them to false does not clear app data.

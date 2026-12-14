@@ -29,7 +29,8 @@
     "test:e2e:inspector": "node tests/e2e/web-inspector.mjs",
     "test:e2e:session": "node tests/e2e/session-isolation.mjs",
     "test:e2e:cross-process": "node tests/e2e/cross-process-isolation.mjs",
-    "test:e2e:lifecycle": "node tests/e2e/app-lifecycle.mjs"
+    "test:e2e:lifecycle": "node tests/e2e/app-lifecycle.mjs",
+    "test:e2e:multi-device": "node tests/e2e/multi-device.mjs"
   },
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1",

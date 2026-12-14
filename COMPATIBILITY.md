@@ -21,7 +21,7 @@ No stock macOS/XCUITest comparison has run yet.
 | `appium:bundleId` at startup | Live, partial | Launches a fresh process for an installed bundle without erasing app data. UIKitCatalog was launched this way. |
 | Install and reset capabilities | Unsupported | `appium:app`, `appium:noReset: true`, and `appium:fullReset: true` are rejected. Install the sample app out of band. Omitted or false reset flags do not provide XCUITest reset semantics: app data is not cleared. |
 | Device selection and provisioning | Partial | `appium:deviceName` is the x86sim device name; no XCUITest UDID, simulator boot/provisioning, real-device or WDA setup. `appium:x86simExecutable` and `appium:x86simTimeoutMs` are local extension capabilities. |
-| Session/device isolation | Live, partial | A second session using the same device name in one Appium process is rejected; failed creation and deletion permit a later session. Two separate Appium processes both acquired the same device name: cross-process isolation is absent. Aliases and multi-device behavior have not been verified. |
+| Session/device isolation | Live, partial | A second session using the same device name in one Appium process is rejected; failed creation and deletion permit a later session. Two separate processes both acquired the same device name: cross-process isolation is absent. Separate-device sessions were checked with one and two processes using distinct app-installation states; concurrent input and aliases remain unverified. |
 | Accessibility ID | Live, partial | Exact match of a snapshot ID or label, not XCTest's native query behavior. Both app and Safari scenarios use it. |
 | Class name | Live, partial | `XCUIElementTypeTextField` maps to snapshot `textfield`; `XCUIElementTypeButton` maps to snapshot `button`. Both were exercised in UIKitCatalog. These are role approximations, not XCTest native class queries. |
 | Other and scoped selectors | Unsupported | No XPath, iOS predicate or class chain, separate `id`/`name` strategies, CSS/DOM selectors, or searches under an element. |
@@ -87,6 +87,14 @@ same driver on another port, then run
 The probe exits nonzero with `Cross-process isolation failed` when both
 servers acquire the device. Connection and other infrastructure errors are
 not evidence of isolation.
+
+For the separate-device probe, boot two dedicated devices, install
+UIKitCatalog on the first but not the second, and run
+`X86SIM_PHONE=apm2xsm-m2 X86SIM_SECOND_PHONE=apm2xsm-m3-isolation npm run test:e2e:multi-device`.
+Set `APPIUM_SECOND_PORT` to a second Appium server's port to test across
+processes, or omit it to use one server. The probe checks the two differing
+installation states and that the second session survives deletion of the
+first; it does not exercise simultaneous input.
 
 For a future reference comparison, use a supported macOS/Xcode host, install
 `xcuitest@13.9.3` into a separate Appium home with Appium 4.0.2, boot a matching

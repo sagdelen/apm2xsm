@@ -1,0 +1,69 @@
+# XCUITest compatibility baseline
+
+The reference is [Appium XCUITest 13.9.3][release] at commit
+`827b353ab884172e6a29f02116d51427c992ddcd` with Appium 4.0.2. The target under
+test is `Apm2xsm` with Appium 4.0.2, WebdriverIO 10.2.0, x86sim 0.12.8 and iOS
+27.2 (`24B8117`) on Linux/WSL2. The pinned upstream [capabilities][caps],
+[command routes][routes], [mobile commands][mobile], [selectors][locators] and
+[context implementation][contexts] are the reference, not claims about what
+apm2xsm implements.
+
+**Live** means verified through WebdriverIO -> Appium -> x86sim for the stated
+case, not feature-wide compatibility. **Unit** means covered locally with a
+mocked backend. **Partial** means the available behavior is narrower than
+XCUITest's. **Unsupported** means no implementation or no supported semantics;
+a capability being accepted by Appium does not mean the driver honors it.
+No stock macOS/XCUITest comparison has run yet.
+
+| Surface | Status | What apm2xsm supports or lacks |
+|---|---|---|
+| W3C session creation/deletion | Live, partial | Appium selects `Apm2xsm`, not `XCUITest`. `platformName: iOS` and an `appium:deviceName` naming an already running x86sim device were used by the smoke tests. |
+| `appium:bundleId` at startup | Live, partial | Launches a fresh process for an installed bundle without erasing app data. UIKitCatalog was launched this way. |
+| Install and reset capabilities | Unsupported | `appium:app`, `appium:noReset`, and `appium:fullReset` do not provide XCUITest install/reset semantics. Install the sample app out of band. |
+| Device selection and provisioning | Partial | `appium:deviceName` is the x86sim device name; no XCUITest UDID, simulator boot/provisioning, real-device or WDA setup. `appium:x86simExecutable` and `appium:x86simTimeoutMs` are local extension capabilities. |
+| Session/device isolation | Partial | The driver guards concurrent ownership within a process; multi-process and multi-device behavior has not been verified. |
+| Accessibility ID | Live, partial | Exact match of a snapshot ID or label, not XCTest's native query behavior. Both app and Safari scenarios use it. |
+| Class name | Live, partial | Only `XCUIElementTypeTextField`; mapped to `textfield` and verified in UIKitCatalog. |
+| Other and scoped selectors | Unsupported | No XPath, iOS predicate or class chain, separate `id`/`name` strategies, CSS/DOM selectors, or searches under an element. |
+| Element click, text, `value`, displayed state | Live, partial | Snapshot-backed; displayed state checks frame and screen intersection, not full visibility or hit-testing. Other attributes, enabled/selected state and element rect are not implemented. |
+| Stale element reference, clear | Partial | Replaced handles are detected in unit tests. Clear focuses the element and sends select-all/delete; its behavior across native controls is unverified. |
+| Text input and W3C actions | Live, partial | UIKitCatalog text entry and Safari Return were exercised. One key input source is supported; no pointer actions, held keys or multi-touch. |
+| Screenshot | Live, partial | The UIKitCatalog demo exercised the screenshot endpoint in all six steps. Element screenshots, recording and streaming are not implemented. |
+| App lifecycle commands | Unit, partial | `activateApp` launches or foregrounds an installed bundle. No supported query/terminate/install/remove mobile command equivalents yet. |
+| Native context routes | Live, partial | List and current context return only `NATIVE_APP`. Switching to it is idempotent; another context fails. There is no `fullContextList`, `mobile: getContexts` or BiDi context support. |
+| Safari URL commands | Live, partial | HTTP(S) navigation and reading a URL from a Safari accessibility snapshot; M1 verifies `q=42`. These commands do not attach a Safari web context. |
+| Web/hybrid automation | Unsupported | No Web Inspector attachment, DOM JavaScript, `WEBVIEW` discovery/switching, or `appium:autoWebview`. |
+| Page source, gestures, and additional XCUITest extensions | Unsupported | No XML page source, alert endpoints, `mobile:` gestures, WDA settings, or other unlisted XCUITest-specific extensions. M2 interacts with the modal via element commands, not alert endpoints. |
+
+## Reproduce the baseline
+
+Set up the driver and public UIKitCatalog app as described in the
+[README](README.md). With Appium on loopback and an interactable dedicated
+device, run:
+
+```sh
+npm run test:unit
+X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:context
+X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:catalog
+X86SIM_PHONE=apm2xsm-m2 npm run test:e2e
+```
+
+Set `APPIUM_PORT` for a non-default server port. The context probe checks the
+list, the current context, an idempotent native switch, and rejection of an
+absent web context. The catalog and Safari tests also have deliberate failure
+controls documented in the README. Run these sequentially on any one device.
+
+For a future reference comparison, use a supported macOS/Xcode host, install
+`xcuitest@13.9.3` into a separate Appium home with Appium 4.0.2, boot a matching
+iOS Simulator runtime, and install the same public fixture. Run equivalent
+WebDriver assertions with `XCUITest` and the simulator's UDID instead of
+`Apm2xsm` and the x86sim device name. Record versions, request results, errors,
+and any behavior differences per command. Leave comparisons unverified where
+the reference environment or matching fixture is unavailable.
+
+[release]: https://github.com/appium/appium-xcuitest-driver/releases/tag/v13.9.3
+[caps]: https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/capabilities.md
+[routes]: https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/commands.md
+[mobile]: https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/execute-methods.md
+[locators]: https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/locator-strategies.md
+[contexts]: https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/lib/commands/context.ts

@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {access, writeFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
+import {errors} from '@appium/base-driver';
 import {Apm2xsmDriver} from '../../src/index.js';
 
 const elementKey = 'element-6066-11e4-a52e-4f735466cecf';
@@ -90,6 +91,20 @@ describe('Apm2xsmDriver', () => {
     await driver.setUrl('https://www.google.com.tr/');
     expect(run).toHaveBeenCalledWith('open', 'https://www.google.com.tr/');
     await expect(driver.getText(id)).rejects.toMatchObject({error: 'stale element reference'});
+  });
+
+  it('only exposes the native context even when a snapshot includes a Safari webview', async () => {
+    const {driver, run} = makeDriver();
+    run.mockResolvedValue(makeSnapshot([{ref: 'e2', role: 'webview', value: 'https://example.com/'}]) as never);
+    await driver.createSession(caps);
+    run.mockClear();
+
+    expect(await driver.getContexts()).toEqual(['NATIVE_APP']);
+    await expect(driver.setContext('NATIVE_APP')).resolves.toBeUndefined();
+    await expect(driver.setContext('WEBVIEW_1')).rejects.toBeInstanceOf(errors.NoSuchContextError);
+    await expect(driver.setContext('')).rejects.toMatchObject({error: 'invalid argument'});
+    expect(await driver.getCurrentContext()).toBe('NATIVE_APP');
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('propagates simulator failures and frees the device when session creation fails', async () => {

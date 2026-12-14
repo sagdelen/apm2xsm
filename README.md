@@ -27,6 +27,9 @@ The first two milestones are proofs of concept, not evidence of full driver
 compatibility or production readiness. An MCP server or browser viewer is not
 intended to be required to run tests.
 
+See the [M3 compatibility baseline](COMPATIBILITY.md) for the pinned XCUITest
+reference, verified behavior, known gaps, and reproduction commands.
+
 ## M1 Safari proof of concept
 
 The test needs Linux x86-64, Node.js and npm matching `package.json`,

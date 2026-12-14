@@ -8,6 +8,7 @@ import {BaseDriver, errors} from '@appium/base-driver';
 
 const execFileAsync = promisify(execFile);
 const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
+const NATIVE_CONTEXT = 'NATIVE_APP';
 const constraints = {
   deviceName: {presence: true, isString: true},
   automationName: {presence: true, isString: true},
@@ -262,6 +263,23 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
     if (!webview?.value) throw new errors.UnknownError('No Safari webview URL in snapshot');
     if (webview.value.endsWith('…')) throw new errors.UnknownError('x86sim truncated the Safari webview URL');
     return webview.value;
+  }
+
+  async getContexts(): Promise<string[]> {
+    return [NATIVE_CONTEXT];
+  }
+
+  async getCurrentContext(): Promise<string> {
+    return NATIVE_CONTEXT;
+  }
+
+  async setContext(name: string): Promise<void> {
+    if (typeof name !== 'string' || !name.trim()) {
+      throw new errors.InvalidArgumentError('Context name must be a non-empty string');
+    }
+    if (name !== NATIVE_CONTEXT) {
+      throw new errors.NoSuchContextError(`No such context: ${JSON.stringify(name)}; only ${NATIVE_CONTEXT} is available`);
+    }
   }
 
   async activateApp(bundleId: string): Promise<void> {

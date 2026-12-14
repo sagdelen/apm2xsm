@@ -35,6 +35,28 @@ No stock macOS/XCUITest comparison has run yet.
 | Web/hybrid automation | Unsupported | No Web Inspector attachment, DOM JavaScript, `WEBVIEW` discovery/switching, or `appium:autoWebview`. |
 | Page source, gestures, and additional XCUITest extensions | Unsupported | No XML page source, alert endpoints, `mobile:` gestures, WDA settings, or other unlisted XCUITest-specific extensions. M2 interacts with the modal via element commands, not alert endpoints. |
 
+## Web Inspector feasibility
+
+[x86sim 0.12.8's documentation][inspector] describes `x86sim inspect
+<phone> --list` for discovering inspectable pages, an Apple Remote Web
+Inspector socket, and MCP tools including `web_targets`, `web_eval`, and
+`web_dom`. It states that Safari pages are inspectable and that an app's
+WKWebView must set `isInspectable = true`. These are documented backend
+facilities, not implemented Appium context or DOM commands; MCP is not a
+driver dependency.
+
+On the baseline device, a WebdriverIO session navigated Safari to a
+loopback-only HTML fixture. `x86sim inspect <phone> --list` discovered its
+title and URL, and a separate `x86sim mcp` `web_eval` call returned the
+fixture element's text from the DOM. In the same session Appium exposed
+only `NATIVE_APP`. This demonstrates backend feasibility, not WebDriver
+web-context support, and does not verify app WKWebViews.
+
+Run `X86SIM_PHONE=apm2xsm-m2 npm run test:e2e:inspector` with Appium and the
+dedicated simulator running. The test starts and stops its own loopback
+fixture server and x86sim MCP process; it requires `x86sim` on `PATH` or
+`X86SIM_EXECUTABLE` pointing to it. `APPIUM_PORT` selects the server port.
+
 ## Reproduce the baseline
 
 Set up the driver and public UIKitCatalog app as described in the
@@ -67,3 +89,4 @@ the reference environment or matching fixture is unavailable.
 [mobile]: https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/execute-methods.md
 [locators]: https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/locator-strategies.md
 [contexts]: https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/lib/commands/context.ts
+[inspector]: https://github.com/x86sim/x86sim/blob/v0.12.8/docs/DEBUGGING.md#web-inspector

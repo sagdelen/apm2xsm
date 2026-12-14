@@ -88,6 +88,15 @@ describe('Apm2xsmDriver', () => {
     await expect(driver.getAttribute('href', id)).rejects.toThrow();
   });
 
+  it('returns a snapshot frame and rejects invalid geometry', async () => {
+    const {driver, run} = makeDriver();
+    await driver.createSession(caps);
+    const id = (await driver.findElement('accessibility id', 'q'))[elementKey];
+    expect(await driver.getElementRect(id)).toEqual({x: 0, y: 0, width: 100, height: 30});
+    run.mockResolvedValueOnce(makeSnapshot([{...search, frame: [0, 0, -1, 30]}]) as never);
+    await expect(driver.getElementRect(id)).rejects.toThrow('valid element frame');
+  });
+
   it('finds webview results by label and returns the actual snapshot URL', async () => {
     const {driver, run} = makeDriver();
     const url = 'https://www.google.com.tr/search?q=42';

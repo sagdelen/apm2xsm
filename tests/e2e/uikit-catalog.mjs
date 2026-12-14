@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
+import {promisify} from 'node:util';
 import {remote} from 'webdriverio';
 
+const execFileAsync = promisify(execFile);
 const text = 'apm2xsm M2';
 const title = 'A Short Title Is Best';
 const alerts = 'Alert Views, AlertControllerViewController';
@@ -63,6 +66,14 @@ try {
   await browser.waitUntil(async () => await field.getAttribute('value') === text, {
     timeout: 60_000, timeoutMsg: 'The alert field did not contain the typed text',
   });
+  const {stdout} = await execFileAsync(process.env.X86SIM_EXECUTABLE ?? 'x86sim', [
+    '--phone', process.env.X86SIM_PHONE ?? 'apm2xsm-m2', 'snapshot', '--json',
+  ], {timeout: 30_000});
+  const snapshot = JSON.parse(stdout);
+  const input = snapshot.elements.find((element) => element.role === 'textfield' && element.value === text);
+  assert.ok(input && Array.isArray(input.frame), 'Snapshot has no matching text field frame');
+  const [x, y, width, height] = input.frame;
+  assert.deepEqual(await browser.getElementRect(field.elementId), {x, y, width, height});
   await step('04-text-entered');
 
   await field.clearValue();

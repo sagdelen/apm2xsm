@@ -106,6 +106,7 @@ x86sim's installed flag; termination races and offloaded-app
 semantics have not been verified. Class-name lookup maps
 `XCUIElementTypeTextField` and `XCUIElementTypeButton` to x86sim's
 `textfield` and `button` snapshot roles, respectively, not native XCTest queries.
+Element rectangles use x86sim snapshot frames rather than XCTest geometry.
 These are limited additions, not a general app lifecycle or locator API.
 `appium:app`, `appium:noReset: true`, and `appium:fullReset: true` are rejected;
 omitting reset capabilities or setting them to false does not clear app data.

@@ -250,6 +250,14 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
     return (await this.resolve(elementId)).value ?? null;
   }
 
+  async getElementRect(elementId: string): Promise<{x: number; y: number; width: number; height: number}> {
+    const {frame} = await this.resolve(elementId);
+    if (!Array.isArray(frame) || frame.length !== 4 || !frame.every(Number.isFinite) || frame[2] < 0 || frame[3] < 0) {
+      throw new errors.UnknownError('Snapshot does not contain a valid element frame');
+    }
+    return {x: frame[0], y: frame[1], width: frame[2], height: frame[3]};
+  }
+
   async elementDisplayed(elementId: string): Promise<boolean> {
     const {element: {frame}, snapshot: {screen}} = await this.resolveWithSnapshot(elementId);
     if (!Array.isArray(frame) || frame.length !== 4 || !frame.every(Number.isFinite)) {

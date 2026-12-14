@@ -73,6 +73,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   private commandTimeout = 30_000;
   private elements = new Map<string, StoredElement>();
   private ownsDevice = false;
+  private deviceKey = '';
 
   async createSession(caps: Parameters<BaseDriver<typeof constraints>['createSession']>[0]) {
     const result = await super.createSession(caps);
@@ -100,12 +101,13 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       this.device = deviceName;
       this.executable = x86simExecutable ?? this.executable;
       this.commandTimeout = x86simTimeoutMs ?? this.commandTimeout;
-      if (activeDevices.has(this.device)) {
+      const {phone} = await this.snapshot();
+      if (activeDevices.has(phone)) {
         throw new errors.SessionNotCreatedError(`Device ${this.device} already has an active session`);
       }
-      activeDevices.add(this.device);
+      activeDevices.add(phone);
+      this.deviceKey = phone;
       this.ownsDevice = true;
-      await this.snapshot();
       if (bundleId !== undefined) await this.run('launch', '--terminate-running-process', bundleId);
       return result;
     } catch (error) {
@@ -116,8 +118,9 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   }
 
   async deleteSession(sessionId?: string | null): Promise<void> {
-    if (this.ownsDevice) activeDevices.delete(this.device);
+    if (this.ownsDevice) activeDevices.delete(this.deviceKey);
     this.ownsDevice = false;
+    this.deviceKey = '';
     this.elements.clear();
     await super.deleteSession(sessionId);
   }
@@ -145,7 +148,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       throw new errors.UnknownError('x86sim snapshot returned invalid JSON');
     }
     if (!data || typeof data !== 'object' || !Array.isArray((data as Snapshot).elements) ||
-        typeof (data as Snapshot).phone !== 'string' ||
+        typeof (data as Snapshot).phone !== 'string' || !(data as Snapshot).phone.trim() ||
         !(data as Snapshot).elements.every((el) => el && typeof el.ref === 'string' && /^e\d+$/.test(el.ref))) {
       throw new errors.UnknownError('x86sim snapshot has an invalid schema');
     }

@@ -131,6 +131,23 @@ describe('Apm2xsmDriver', () => {
     await expect(driver.createSession(caps)).resolves.toBeDefined();
   });
 
+  it('prevents different names for the same snapshot phone from owning it concurrently', async () => {
+    const first = makeDriver().driver;
+    const second = makeDriver().driver;
+    await first.createSession(caps);
+    const aliasCaps = {...caps, alwaysMatch: {...caps.alwaysMatch, 'appium:deviceName': 'alias'}};
+    await expect(second.createSession(aliasCaps)).rejects.toThrow('already has an active session');
+    await first.deleteSession();
+    await expect(second.createSession(aliasCaps)).resolves.toBeDefined();
+  });
+
+  it('rejects a snapshot without a usable phone identity', async () => {
+    const {driver, run} = makeDriver();
+    run.mockResolvedValueOnce(JSON.stringify({phone: ' ', elements: []}) as never);
+    await expect(driver.createSession(caps)).rejects.toThrow('invalid schema');
+    await expect(driver.createSession(caps)).resolves.toBeDefined();
+  });
+
   it.each([
     ['app', '/tmp/app.app'],
     ['noReset', true],

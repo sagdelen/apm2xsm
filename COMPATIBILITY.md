@@ -21,7 +21,7 @@ No stock macOS/XCUITest comparison has run yet.
 | `appium:bundleId` at startup | Live, partial | Launches a fresh process for an installed bundle without erasing app data. UIKitCatalog was launched this way. |
 | Install and reset capabilities | Unsupported | `appium:app`, `appium:noReset: true`, and `appium:fullReset: true` are rejected. Install the sample app out of band. Omitted or false reset flags do not provide XCUITest reset semantics: app data is not cleared. |
 | Device selection and provisioning | Partial | `appium:deviceName` is the x86sim device name; no XCUITest UDID, simulator boot/provisioning, real-device or WDA setup. `appium:x86simExecutable` and `appium:x86simTimeoutMs` are local extension capabilities. |
-| Session/device isolation | Live, partial | A second session using the same device name in one Appium process is rejected; failed creation and deletion permit a later session. Two separate processes both acquired the same device name: cross-process isolation is absent. Separate-device sessions were checked with one and two processes using distinct app-installation states; concurrent input and aliases remain unverified. |
+| Session/device isolation | Live, partial | One Appium process rejects a second session when x86sim resolves both names to the same snapshot phone; device name and folder alias were tested. Two separate processes both acquired the same device name: cross-process isolation is absent. Separate-device sessions were checked with one and two processes using distinct app-installation states; concurrent input and other alias forms remain unverified. |
 | Accessibility ID | Live, partial | Exact match of a snapshot ID or label, not XCTest's native query behavior. Both app and Safari scenarios use it. |
 | Class name | Live, partial | `XCUIElementTypeTextField` maps to snapshot `textfield`; `XCUIElementTypeButton` maps to snapshot `button`. Both were exercised in UIKitCatalog. These are role approximations, not XCTest native class queries. |
 | Other and scoped selectors | Unsupported | No XPath, iOS predicate or class chain, separate `id`/`name` strategies, CSS/DOM selectors, or searches under an element. |
@@ -78,6 +78,8 @@ absent web context. The session probe intentionally attempts unsupported capabil
 executable, and a conflicting session; their expected errors appear in WDIO's
 output. The catalog and Safari tests also have deliberate failure controls
 documented in the README. Run these sequentially on any one device.
+Set `X86SIM_PHONE_ALIAS=device-a64-apm2xsm-m2` for the session probe to
+check the device-folder alias as well.
 
 Do not run concurrent tests on the same device through separate Appium
 processes: they can interfere. To reproduce this known isolation failure

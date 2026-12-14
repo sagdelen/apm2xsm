@@ -36,10 +36,16 @@ try {
   }
   const first = await create();
   await assert.rejects(create(), /already has an active session/);
+  const alias = process.env.X86SIM_PHONE_ALIAS;
+  if (alias) {
+    assert.notEqual(alias, phone, 'X86SIM_PHONE_ALIAS must be a different name for the same device');
+    await assert.rejects(create({'appium:deviceName': alias}), /already has an active session/);
+  }
   assert.equal(await first.getAppiumContext(), 'NATIVE_APP');
   assert.equal(Buffer.from(await first.takeScreenshot(), 'base64').subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   await close(first);
   await close(await create());
+  if (alias) await close(await create({'appium:deviceName': alias}));
   console.log('Verified unsupported capability rejection, failure cleanup and same-process device ownership');
 } finally {
   for (const session of sessions) await session.deleteSession();

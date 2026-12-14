@@ -105,6 +105,8 @@ semantics have not been verified. The class-name locator currently supports only
 These are limited additions, not a general app lifecycle or locator API.
 `appium:app`, `appium:noReset: true`, and `appium:fullReset: true` are rejected;
 omitting reset capabilities or setting them to false does not clear app data.
+Separate Appium processes can concurrently acquire the same device; do not
+run concurrent sessions on it. See the compatibility baseline for a diagnostic.
 
 For development, run `npm run lint`, `npm run build`, and `npm run test:unit`.
 

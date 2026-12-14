@@ -92,7 +92,8 @@ The second run deliberately exits with an assertion error for the final
 catalog title. The workflow is: open the catalog, open Alert Views, open
 the empty Text Entry modal, enter and verify text, clear it and enter `42`
 using W3C key actions, confirm dismissal, and return to the catalog. Pointer
-actions are rejected. When requested, each verified step writes a PNG via
+actions, unmatched key events and held keys are rejected; each key down/up
+pair must be in one request. When requested, each verified step writes a PNG via
 the WebDriver screenshot route. The same `X86SIM_PHONE` and `APPIUM_PORT`
 overrides apply. Verified on x86sim 0.12.8, iOS 27.2 and Appium 4.0.2.
 

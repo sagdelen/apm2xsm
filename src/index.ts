@@ -350,13 +350,27 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       throw new errors.InvalidArgumentError('Only a single key input source is supported');
     }
     const actions = sequences[0].actions;
+    let pressed: string | undefined;
     for (const action of actions) {
-      if (action.type === 'pause' && Number.isFinite(action.duration ?? 0) && (action.duration ?? 0) >= 0) continue;
+      if (action.type === 'pause' && Number.isFinite(action.duration ?? 0) && (action.duration ?? 0) >= 0) {
+        if (pressed !== undefined && (action.duration ?? 0) > 0) {
+          throw new errors.InvalidArgumentError('Held keys are not supported');
+        }
+        continue;
+      }
       if (!['keyDown', 'keyUp'].includes(action.type) || typeof action.value !== 'string' ||
           [...action.value].length !== 1 || (/[\uE000-\uF8FF]/u.test(action.value) && !['\uE006', '\uE007'].includes(action.value))) {
         throw new errors.InvalidArgumentError('Unsupported key action');
       }
+      if (action.type === 'keyDown') {
+        if (pressed !== undefined) throw new errors.InvalidArgumentError('Held keys are not supported');
+        pressed = action.value;
+      } else {
+        if (pressed !== action.value) throw new errors.InvalidArgumentError('Key up must match a preceding key down');
+        pressed = undefined;
+      }
     }
+    if (pressed !== undefined) throw new errors.InvalidArgumentError('Held keys are not supported');
     for (const action of actions) {
       if (action.type === 'pause') {
         if (action.duration) await new Promise((resolve) => setTimeout(resolve, action.duration));

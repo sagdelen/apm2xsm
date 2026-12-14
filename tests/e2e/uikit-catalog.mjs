@@ -81,6 +81,11 @@ try {
   });
   await assert.rejects(browser.performActions([{type: 'pointer', id: 'touch', parameters: {pointerType: 'touch'}, actions: []}]),
     /Only a single key input source is supported/);
+  await assert.rejects(browser.performActions([{type: 'key', id: 'keyboard', actions: [{type: 'keyUp', value: 'z'}]}]),
+    /Key up must match a preceding key down/);
+  await assert.rejects(browser.performActions([{type: 'key', id: 'keyboard', actions: [
+    {type: 'keyDown', value: 'x'}, {type: 'keyUp', value: 'x'}, {type: 'keyDown', value: 'y'},
+  ]}]), /Held keys are not supported/);
   assert.equal(await field.getAttribute('value'), '42');
   await step('06-key-actions');
 

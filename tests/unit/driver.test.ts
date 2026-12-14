@@ -61,6 +61,23 @@ describe('Apm2xsmDriver', () => {
     await expect(driver.performActions([{type: 'pointer', id: 'mouse', actions: []}])).rejects.toThrow();
   });
 
+  it('rejects unmatched and held key actions before sending any input', async () => {
+    const {driver, run} = makeDriver();
+    await driver.createSession(caps);
+    run.mockClear();
+    for (const actions of [
+      [{type: 'keyUp', value: 'a'}],
+      [{type: 'keyDown', value: 'a'}],
+      [{type: 'keyDown', value: 'a'}, {type: 'keyUp', value: 'b'}],
+      [{type: 'keyDown', value: 'a'}, {type: 'pause', duration: 1}, {type: 'keyUp', value: 'a'}],
+      [{type: 'keyDown', value: 'a'}, {type: 'keyUp', value: 'a'}, {type: 'keyUp', value: 'b'}],
+    ]) {
+      await expect(driver.performActions([{type: 'key', id: 'keyboard', actions}]))
+        .rejects.toMatchObject({error: 'invalid argument'});
+    }
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('returns snapshot text and value and explicitly rejects unsupported attributes', async () => {
     const {driver} = makeDriver();
     await driver.createSession(caps);

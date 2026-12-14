@@ -29,7 +29,7 @@ No stock macOS/XCUITest comparison has run yet.
 | Stale element reference, clear | Partial | Replaced handles are detected in unit tests. Clear focuses the element and sends select-all/delete; its behavior across native controls is unverified. |
 | Text input and W3C actions | Live, partial | UIKitCatalog text entry and Safari Return were exercised. One key input source is supported; no pointer actions, held keys or multi-touch. |
 | Screenshot | Live, partial | The UIKitCatalog demo exercised the screenshot endpoint in all six steps. Element screenshots, recording and streaming are not implemented. |
-| App lifecycle commands | Unit, partial | `activateApp` launches or foregrounds an installed bundle. No supported query/terminate/install/remove mobile command equivalents yet. |
+| App lifecycle commands | Live, partial | `isAppInstalled` checks x86sim's installed flag; UIKitCatalog and a missing bundle were checked. `activateApp` launches or foregrounds an installed bundle (unit-tested). App state, termination, install/remove and `mobile:` equivalents remain unsupported. Offloaded-app semantics are unverified. |
 | Native context routes | Live, partial | List and current context return only `NATIVE_APP`. Switching to it is idempotent; another context fails. There is no `fullContextList`, `mobile: getContexts` or BiDi context support. |
 | Safari URL commands | Live, partial | HTTP(S) navigation and reading a URL from a Safari accessibility snapshot; M1 verifies `q=42`. These commands do not attach a Safari web context. |
 | Web/hybrid automation | Unsupported | No Web Inspector attachment, DOM JavaScript, `WEBVIEW` discovery/switching, or `appium:autoWebview`. |

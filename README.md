@@ -98,7 +98,8 @@ overrides apply. Verified on x86sim 0.12.8, iOS 27.2 and Appium 4.0.2.
 For this native path, `appium:bundleId` starts a fresh process for an app
 already installed on the simulator; it does not clear app data.
 `activateApp` launches or foregrounds an installed bundle without requesting
-a restart. The class-name locator currently supports only
+a restart. `isAppInstalled` checks x86sim's installed flag; offloaded-app
+semantics have not been verified. The class-name locator currently supports only
 `XCUIElementTypeTextField`, mapped to x86sim's native `textfield` role.
 These are limited additions, not a general app lifecycle or locator API.
 `appium:app`, `appium:noReset: true`, and `appium:fullReset: true` are rejected;

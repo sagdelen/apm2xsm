@@ -294,6 +294,22 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
     await this.run('launch', bundleId);
   }
 
+  async isAppInstalled(bundleId: string): Promise<boolean> {
+    validateBundleId(bundleId);
+    const output = await this.run('app-state', bundleId, '--json');
+    let data: unknown;
+    try {
+      data = JSON.parse(output);
+    } catch {
+      throw new errors.UnknownError('x86sim app-state returned invalid JSON');
+    }
+    if (!data || typeof data !== 'object' || !('apps' in data) || !Array.isArray(data.apps) ||
+        data.apps.length !== 1 || data.apps[0]?.bundle_id !== bundleId || typeof data.apps[0]?.installed !== 'boolean') {
+      throw new errors.UnknownError('x86sim app-state has an invalid schema');
+    }
+    return data.apps[0].installed;
+  }
+
   async getScreenshot(): Promise<string> {
     const directory = await mkdtemp(join(tmpdir(), 'apm2xsm-'));
     try {

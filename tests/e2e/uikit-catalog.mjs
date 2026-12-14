@@ -34,6 +34,9 @@ async function step(name) {
 }
 
 try {
+  assert.equal(await browser.isAppInstalled(bundle), true);
+  assert.equal(await browser.isAppInstalled('com.example.apm2xsm.missing'), false);
+  await assert.rejects(browser.isAppInstalled('--help'), /Expected an iOS bundle identifier/);
   await visible(`~${alerts}`);
   await step('01-catalog');
 

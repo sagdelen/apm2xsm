@@ -136,6 +136,21 @@ describe('Apm2xsmDriver', () => {
     await expect(driver.getText(id)).rejects.toMatchObject({error: 'stale element reference'});
   });
 
+  it('reports installation status and rejects malformed backend results', async () => {
+    const {driver, run} = makeDriver();
+    await driver.createSession(caps);
+    const bundle = 'com.example.catalog';
+    run.mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: true}]}) as never)
+      .mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: bundle, installed: false}]}) as never)
+      .mockResolvedValueOnce('not json' as never)
+      .mockResolvedValueOnce(JSON.stringify({apps: [{bundle_id: 'com.example.other', installed: true}]}) as never);
+    expect(await driver.isAppInstalled(bundle)).toBe(true);
+    expect(await driver.isAppInstalled(bundle)).toBe(false);
+    await expect(driver.isAppInstalled(bundle)).rejects.toThrow('invalid JSON');
+    await expect(driver.isAppInstalled(bundle)).rejects.toThrow('invalid schema');
+    await expect(driver.isAppInstalled('--help')).rejects.toMatchObject({error: 'invalid argument'});
+  });
+
   it('starts a fresh app process when a bundle is specified at session creation', async () => {
     const {driver, run} = makeDriver();
     await driver.createSession({

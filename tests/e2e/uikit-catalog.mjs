@@ -56,16 +56,35 @@ try {
   });
   await step('04-text-entered');
 
+  await field.clearValue();
+  await browser.waitUntil(async () => (await field.getAttribute('value') ?? '') === '', {
+    timeout: 60_000, timeoutMsg: 'The alert field did not clear',
+  });
+  await step('05-cleared');
+  await field.click();
+  await browser.performActions([{type: 'key', id: 'keyboard', actions: [
+    {type: 'keyDown', value: '4'}, {type: 'keyUp', value: '4'},
+    {type: 'keyDown', value: '2'}, {type: 'keyUp', value: '2'},
+  ]}]);
+  await browser.releaseActions();
+  await browser.waitUntil(async () => await field.getAttribute('value') === '42', {
+    timeout: 60_000, timeoutMsg: 'Key actions did not enter 42',
+  });
+  await assert.rejects(browser.performActions([{type: 'pointer', id: 'touch', parameters: {pointerType: 'touch'}, actions: []}]),
+    /Only a single key input source is supported/);
+  assert.equal(await field.getAttribute('value'), '42');
+  await step('06-key-actions');
+
   await (await visible('~OK')).click();
   await (await browser.$(`~${title}`)).waitForExist({reverse: true, timeout: 60_000});
   await visible('~Text Entry');
-  await step('05-modal-closed');
+  await step('07-modal-closed');
 
   await (await visible('~BackButton')).click();
   await visible(`~${alerts}`);
   const actualTitle = await (await visible('~UIKitCatalog')).getText();
   assert.equal(actualTitle, process.env.EXPECTED_CATALOG_TITLE ?? 'UIKitCatalog', 'Final catalog title');
-  await step('06-back-to-catalog');
+  await step('08-back-to-catalog');
 } finally {
   await browser.deleteSession();
 }

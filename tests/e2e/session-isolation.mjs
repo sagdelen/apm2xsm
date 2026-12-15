@@ -30,6 +30,7 @@ try {
     [{'appium:noReset': true}, /semantics are not supported/],
     [{'appium:fullReset': true}, /semantics are not supported/],
     [{'appium:x86simExecutable': '/nonexistent/apm2xsm-x86sim'}, /Cannot start x86sim session/],
+    [{'appium:bundleId': 'com.example.apm2xsm.missing'}, /Cannot start x86sim session/],
   ]) {
     await assert.rejects(create(extra), expected);
     await close(await create());

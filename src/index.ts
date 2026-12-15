@@ -5,6 +5,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {BaseDriver, errors} from '@appium/base-driver';
+import {inspectorCall, safariContextName, safariPages} from './web-inspector.js';
+import {acquireDeviceLease, type DeviceLease} from './device-lease.js';
+import {openInspectorPage, type InspectorPage} from './inspector-page.js';
 
 const execFileAsync = promisify(execFile);
 const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
@@ -13,12 +16,18 @@ const nativeClassRoles = new Map([
   ['XCUIElementTypeTextField', 'textfield'],
   ['XCUIElementTypeButton', 'button'],
 ]);
+const actionKeys = new Map([
+  ['\uE003', 'delete'],
+  ['\uE006', 'return'],
+  ['\uE007', 'return'],
+]);
 const constraints = {
   deviceName: {presence: true, isString: true},
   automationName: {presence: true, isString: true},
   bundleId: {isString: true},
   x86simExecutable: {isString: true},
   x86simTimeoutMs: {isNumber: true},
+  x86simWebInspector: {isBoolean: true},
 } as const;
 
 interface ElementSnapshot {
@@ -42,15 +51,20 @@ interface StoredElement {
   identity: string;
 }
 type WebElement = {[ELEMENT_KEY]: string};
-interface KeyAction {
+interface InputAction {
   type: string;
   value?: string;
   duration?: number;
+  x?: number;
+  y?: number;
+  origin?: string;
+  button?: number;
 }
 interface ActionSequence {
   type: string;
   id: string;
-  actions: KeyAction[];
+  parameters?: {pointerType?: string};
+  actions: InputAction[];
 }
 
 const activeDevices = new Set<string>();
@@ -67,18 +81,24 @@ function validateBundleId(bundleId: string): void {
 
 export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   desiredCapConstraints = constraints;
-  locatorStrategies = ['accessibility id', 'class name'];
+  locatorStrategies = ['accessibility id', 'class name', 'css selector'];
   private device = '';
   private executable = 'x86sim';
   private commandTimeout = 30_000;
   private elements = new Map<string, StoredElement>();
+  private webElements = new Map<string, {page: InspectorPage; nodeId: number}>();
   private ownsDevice = false;
   private deviceKey = '';
+  private deviceLease?: DeviceLease;
+  private webInspector = false;
+  private currentContext = NATIVE_CONTEXT;
+  private inspectorPort?: number;
+  private inspectorPage?: InspectorPage;
 
   async createSession(caps: Parameters<BaseDriver<typeof constraints>['createSession']>[0]) {
     const result = await super.createSession(caps);
     try {
-      const {deviceName, automationName, bundleId, x86simExecutable, x86simTimeoutMs, app, noReset, fullReset} = this.caps;
+      const {deviceName, automationName, bundleId, x86simExecutable, x86simTimeoutMs, x86simWebInspector, app, noReset, fullReset} = this.caps;
       if (app !== undefined) {
         throw new errors.SessionNotCreatedError('appium:app installation is not supported; install the app separately');
       }
@@ -101,6 +121,13 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       this.device = deviceName;
       this.executable = x86simExecutable ?? this.executable;
       this.commandTimeout = x86simTimeoutMs ?? this.commandTimeout;
+      this.webInspector = x86simWebInspector === true;
+      this.currentContext = NATIVE_CONTEXT;
+      const inspectorPort = this.webInspector ? process.env.APM2XSM_INSPECTOR_PORT : undefined;
+      if (inspectorPort !== undefined && (!/^[1-9]\d{0,4}$/.test(inspectorPort) || Number(inspectorPort) > 65535)) {
+        throw new errors.SessionNotCreatedError('APM2XSM_INSPECTOR_PORT must be a loopback TCP port number');
+      }
+      this.inspectorPort = inspectorPort === undefined ? undefined : Number(inspectorPort);
       const {phone} = await this.snapshot();
       if (activeDevices.has(phone)) {
         throw new errors.SessionNotCreatedError(`Device ${this.device} already has an active session`);
@@ -108,6 +135,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       activeDevices.add(phone);
       this.deviceKey = phone;
       this.ownsDevice = true;
+      this.deviceLease = await acquireDeviceLease(phone, this.executable, this.commandTimeout);
       if (bundleId !== undefined) await this.run('launch', '--terminate-running-process', bundleId);
       return result;
     } catch (error) {
@@ -118,14 +146,26 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   }
 
   async deleteSession(sessionId?: string | null): Promise<void> {
-    if (this.ownsDevice) activeDevices.delete(this.deviceKey);
-    this.ownsDevice = false;
-    this.deviceKey = '';
-    this.elements.clear();
-    await super.deleteSession(sessionId);
+    this.inspectorPage?.close();
+    this.inspectorPage = undefined;
+    try {
+      await this.deviceLease?.close();
+    } finally {
+      this.deviceLease = undefined;
+      if (this.ownsDevice) activeDevices.delete(this.deviceKey);
+      this.ownsDevice = false;
+      this.deviceKey = '';
+      this.elements.clear();
+      this.webElements.clear();
+      this.currentContext = NATIVE_CONTEXT;
+      this.inspectorPort = undefined;
+      this.webInspector = false;
+      await super.deleteSession(sessionId);
+    }
   }
 
   private async run(...args: string[]): Promise<string> {
+    if (this.deviceLease) return await this.deviceLease.run(args);
     try {
       const {stdout} = await execFileAsync(this.executable, ['--phone', this.device, ...args], {
         timeout: this.commandTimeout,
@@ -156,6 +196,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   }
 
   private async resolveWithSnapshot(elementId: string): Promise<{element: ElementSnapshot; snapshot: Snapshot}> {
+    this.requireNativeContext();
     const stored = this.elements.get(elementId);
     if (!stored) throw new errors.StaleElementReferenceError(`Unknown element ${elementId}`);
     const snapshot = await this.snapshot();
@@ -175,6 +216,31 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   async findElOrEls(strategy: string, selector: string, multiple: false, context?: unknown): Promise<WebElement>;
   async findElOrEls(strategy: string, selector: string, multiple: boolean, context?: unknown): Promise<WebElement | WebElement[]>;
   async findElOrEls(strategy: string, selector: string, multiple: boolean, context?: unknown): Promise<WebElement | WebElement[]> {
+    if (this.currentContext !== NATIVE_CONTEXT) {
+      if (context !== undefined) throw new errors.NotYetImplementedError('Scoped element searches are not supported');
+      if (strategy !== 'css selector') throw new errors.InvalidSelectorError('Only CSS selectors are supported in a web context');
+      if (typeof selector !== 'string') throw new errors.InvalidSelectorError('Selector must be a string');
+      const page = this.inspectorPage;
+      if (!page) throw new errors.NotYetImplementedError('Web CSS lookup requires APM2XSM_INSPECTOR_PORT');
+      const deadline = Date.now() + (this.implicitWaitMs ?? 0);
+      let matches: number[];
+      do {
+        matches = await page.findCss(selector);
+        if (this.inspectorPage !== page || this.currentContext === NATIVE_CONTEXT) {
+          throw new errors.NoSuchContextError('The selected web context is no longer active');
+        }
+        if (matches.length || Date.now() >= deadline) break;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(250, deadline - Date.now())));
+      } while (true);
+      if (!matches.length && !multiple) throw new errors.NoSuchElementError('No matching web element');
+      const found = (multiple ? matches : matches.slice(0, 1)).map((nodeId) => {
+        const id = randomUUID();
+        this.webElements.set(id, {page, nodeId});
+        return {[ELEMENT_KEY]: id};
+      });
+      return multiple ? found : found[0];
+    }
+    this.requireNativeContext();
     if (context !== undefined) throw new errors.NotYetImplementedError('Scoped element searches are not supported');
     if (strategy !== 'accessibility id' && strategy !== 'class name') {
       throw new errors.InvalidSelectorError(`Unsupported locator strategy: ${strategy}`);
@@ -241,6 +307,20 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   }
 
   async getText(elementId: string): Promise<string> {
+    const webElement = this.webElements.get(elementId);
+    if (webElement || this.currentContext !== NATIVE_CONTEXT) {
+      if (!webElement || this.inspectorPage !== webElement.page || this.currentContext === NATIVE_CONTEXT) {
+        throw new errors.StaleElementReferenceError('The selected web element is no longer available');
+      }
+      try {
+        return await webElement.page.readText(webElement.nodeId);
+      } catch (error) {
+        if (error instanceof errors.NoSuchContextError) {
+          throw new errors.StaleElementReferenceError('The selected web element belongs to a stale document');
+        }
+        throw error;
+      }
+    }
     const element = await this.resolve(elementId);
     return element.label ?? element.value ?? '';
   }
@@ -271,6 +351,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   }
 
   async setUrl(url: string): Promise<void> {
+    this.requireNativeContext();
     let parsed: URL;
     try { parsed = new URL(url); } catch { throw new errors.InvalidArgumentError('Invalid URL'); }
     if (!['http:', 'https:'].includes(parsed.protocol)) {
@@ -281,6 +362,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   }
 
   async getUrl(): Promise<string> {
+    this.requireNativeContext();
     const webview = (await this.snapshot()).elements.find((el) => el.role === 'webview' && typeof el.value === 'string');
     if (!webview?.value) throw new errors.UnknownError('No Safari webview URL in snapshot');
     if (webview.value.endsWith('…')) throw new errors.UnknownError('x86sim truncated the Safari webview URL');
@@ -288,20 +370,57 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   }
 
   async getContexts(): Promise<string[]> {
-    return [NATIVE_CONTEXT];
+    if (!this.webInspector) return [NATIVE_CONTEXT];
+    const result = await inspectorCall(this.executable, this.deviceKey, this.commandTimeout, 'web_targets');
+    return [NATIVE_CONTEXT, ...safariPages(result).map(safariContextName)];
   }
 
   async getCurrentContext(): Promise<string> {
-    return NATIVE_CONTEXT;
+    return this.currentContext;
   }
 
   async setContext(name: string): Promise<void> {
     if (typeof name !== 'string' || !name.trim()) {
       throw new errors.InvalidArgumentError('Context name must be a non-empty string');
     }
-    if (name !== NATIVE_CONTEXT) {
-      throw new errors.NoSuchContextError(`No such context: ${JSON.stringify(name)}; only ${NATIVE_CONTEXT} is available`);
+    if (name === NATIVE_CONTEXT) {
+      if (this.currentContext !== name) this.elements.clear();
+      this.inspectorPage?.close();
+      this.inspectorPage = undefined;
+      this.currentContext = name;
+      return;
     }
+    if (!this.webInspector) throw new errors.NoSuchContextError(`No such context: ${JSON.stringify(name)}; only ${NATIVE_CONTEXT} is available`);
+    const sessionId = this.sessionId;
+    const phone = this.deviceKey;
+    const port = this.inspectorPort;
+    const result = await inspectorCall(this.executable, phone, this.commandTimeout, 'web_targets');
+    if (!sessionId || this.sessionId !== sessionId) throw new errors.NoSuchDriverError();
+    const page = safariPages(result).find((item) => safariContextName(item) === name);
+    if (!page) throw new errors.NoSuchContextError(`No such context: ${JSON.stringify(name)}`);
+    const attachment = port === undefined ? undefined : await openInspectorPage(port, phone, page, this.commandTimeout);
+    if (this.sessionId !== sessionId) {
+      attachment?.close();
+      throw new errors.NoSuchDriverError();
+    }
+    this.inspectorPage?.close();
+    this.inspectorPage = attachment;
+    this.elements.clear();
+    this.currentContext = name;
+  }
+
+  private requireNativeContext(): void {
+    if (this.currentContext !== NATIVE_CONTEXT) {
+      throw new errors.NotYetImplementedError('This command is not supported in a web context');
+    }
+  }
+
+  async getPageSource(): Promise<string> {
+    if (this.currentContext === NATIVE_CONTEXT) throw new errors.NotYetImplementedError('Native page source is not supported');
+    if (!this.inspectorPage) {
+      throw new errors.NotYetImplementedError('Web page source requires APM2XSM_INSPECTOR_PORT; x86sim MCP is discovery only');
+    }
+    return await this.inspectorPage.readSource();
   }
 
   async activateApp(bundleId: string): Promise<void> {
@@ -310,7 +429,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
     await this.run('launch', bundleId);
   }
 
-  private async appStatus(bundleId: string): Promise<{installed: boolean; running: boolean}> {
+  private async appStatus(bundleId: string): Promise<{installed: boolean; running: boolean; processes: unknown}> {
     validateBundleId(bundleId);
     const output = await this.run('app-state', bundleId, '--json');
     let data: unknown;
@@ -324,7 +443,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
         typeof data.apps[0]?.installed !== 'boolean' || typeof data.apps[0]?.running !== 'boolean') {
       throw new errors.UnknownError('x86sim app-state has an invalid schema');
     }
-    return {installed: data.apps[0].installed, running: data.apps[0].running};
+    return {installed: data.apps[0].installed, running: data.apps[0].running, processes: data.apps[0].processes};
   }
 
   async isAppInstalled(bundleId: string): Promise<boolean> {
@@ -338,6 +457,24 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
     await this.run('terminate', bundleId);
     this.elements.clear();
     return true;
+  }
+
+  async queryAppState(bundleId: string): Promise<number> {
+    const {installed, running, processes} = await this.appStatus(bundleId);
+    if (!installed) throw new errors.UnknownError(`App ${bundleId} is not installed`);
+    if (!running) {
+      if (processes !== undefined && (!Array.isArray(processes) || processes.length !== 0)) {
+        throw new errors.UnknownError('x86sim app-state has inconsistent stopped process data');
+      }
+      return 1;
+    }
+    if (!Array.isArray(processes) || processes.length !== 1 || typeof processes[0]?.state !== 'string') {
+      throw new errors.UnknownError('x86sim app-state does not contain one process state');
+    }
+    if (processes[0].state !== 'foreground') {
+      throw new errors.UnknownError(`Unsupported x86sim app state: ${processes[0].state}`);
+    }
+    return 4;
   }
 
   async getScreenshot(): Promise<string> {
@@ -356,6 +493,11 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
   }
 
   async performActions(sequences: ActionSequence[]): Promise<void> {
+    this.requireNativeContext();
+    if (Array.isArray(sequences) && sequences.length === 1 && sequences[0]?.type === 'pointer') {
+      await this.performPointerTap(sequences[0]);
+      return;
+    }
     if (!Array.isArray(sequences) || sequences.length !== 1 || sequences[0]?.type !== 'key' ||
         !Array.isArray(sequences[0].actions)) {
       throw new errors.InvalidArgumentError('Only a single key input source is supported');
@@ -370,7 +512,7 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
         continue;
       }
       if (!['keyDown', 'keyUp'].includes(action.type) || typeof action.value !== 'string' ||
-          [...action.value].length !== 1 || (/[\uE000-\uF8FF]/u.test(action.value) && !['\uE006', '\uE007'].includes(action.value))) {
+          [...action.value].length !== 1 || (/[\uE000-\uF8FF]/u.test(action.value) && !actionKeys.has(action.value))) {
         throw new errors.InvalidArgumentError('Unsupported key action');
       }
       if (action.type === 'keyDown') {
@@ -386,8 +528,9 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
       if (action.type === 'pause') {
         if (action.duration) await new Promise((resolve) => setTimeout(resolve, action.duration));
       } else if (action.type === 'keyDown') {
-        if (['\uE006', '\uE007', '\r', '\n'].includes(action.value!)) {
-          await this.run('key', 'return');
+        const key = actionKeys.get(action.value!) ?? (['\r', '\n'].includes(action.value!) ? 'return' : undefined);
+        if (key) {
+          await this.run('key', key);
         } else {
           await this.run('type', action.value!);
         }
@@ -395,8 +538,52 @@ export class Apm2xsmDriver extends BaseDriver<typeof constraints> {
     }
   }
 
+  private async performPointerTap(sequence: ActionSequence): Promise<void> {
+    const actions = sequence.actions;
+    if (sequence.parameters?.pointerType !== 'touch' || Object.keys(sequence.parameters).some((key) => key !== 'pointerType') ||
+        !Array.isArray(actions) || actions.length !== 3 ||
+        actions[0]?.type !== 'pointerMove' || (actions[0].origin !== undefined && actions[0].origin !== 'viewport') ||
+        (actions[0].duration !== undefined && actions[0].duration !== 0) ||
+        !Number.isInteger(actions[0].x) || !Number.isInteger(actions[0].y) ||
+        actions[1]?.type !== 'pointerDown' || actions[1].button !== 0 ||
+        actions[2]?.type !== 'pointerUp' || actions[2].button !== 0) {
+      throw new errors.InvalidArgumentError('Only a single viewport touch tap is supported');
+    }
+    const allowed = [
+      new Set(['type', 'duration', 'origin', 'x', 'y']),
+      new Set(['type', 'button']),
+      new Set(['type', 'button']),
+    ];
+    if (actions.some((action, index) => Object.keys(action).some((key) => !allowed[index].has(key)))) {
+      throw new errors.InvalidArgumentError('Additional pointer properties are not supported');
+    }
+    const {x, y} = actions[0];
+    if (x === undefined || y === undefined) throw new errors.InvalidArgumentError('Tap coordinates are required');
+    const {screen} = await this.snapshot();
+    if (!Array.isArray(screen) || screen.length !== 2 || !screen.every(Number.isFinite) ||
+        screen[0] <= 0 || screen[1] <= 0) {
+      throw new errors.UnknownError('Snapshot does not contain valid screen dimensions');
+    }
+    if (x < 0 || y < 0 || x >= screen[0] || y >= screen[1]) {
+      throw new errors.InvalidArgumentError('Tap coordinates are outside the screen');
+    }
+    const png = Buffer.from(await this.getScreenshot(), 'base64');
+    if (png.length < 24 || png.readUInt32BE(8) !== 13 || png.toString('ascii', 12, 16) !== 'IHDR') {
+      throw new errors.UnknownError('Screenshot does not contain PNG dimensions');
+    }
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    const scaleX = width / screen[0];
+    const scaleY = height / screen[1];
+    if (!width || !height || Math.abs(scaleX - scaleY) > 0.001) {
+      throw new errors.UnknownError('Screenshot and screen dimensions do not have a uniform scale');
+    }
+    await this.run('tap', String(Math.floor(x * scaleX)), String(Math.floor(y * scaleY)));
+  }
+
   async releaseActions(): Promise<void> {
-    // Key down events are sent as complete keystrokes; no key remains held.
+    this.requireNativeContext();
+    // Supported key and touch actions complete within one request.
   }
 }
 

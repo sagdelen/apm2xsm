@@ -52,7 +52,20 @@ try {
   assert.ok(foundAlerts, 'Button class did not include Alert Views');
   await step('01-catalog');
 
-  await (await visible(`~${alerts}`)).click();
+  const alertButton = await visible(`~${alerts}`);
+  const buttonRect = await browser.getElementRect(alertButton.elementId);
+  await assert.rejects(browser.performActions([{type: 'pointer', id: 'finger', parameters: {pointerType: 'touch'}, actions: [
+    {type: 'pointerMove', duration: 0, origin: 'viewport',
+      x: Math.floor(buttonRect.x + buttonRect.width / 2), y: Math.floor(buttonRect.y + buttonRect.height / 2)},
+    {type: 'pointerDown', button: 0}, {type: 'pause', duration: 100}, {type: 'pointerUp', button: 0},
+  ]}]), /Only a single viewport touch tap is supported/);
+  assert.equal(await alertButton.isDisplayed(), true);
+  await browser.performActions([{type: 'pointer', id: 'finger', parameters: {pointerType: 'touch'}, actions: [
+    {type: 'pointerMove', duration: 0, origin: 'viewport',
+      x: Math.floor(buttonRect.x + buttonRect.width / 2), y: Math.floor(buttonRect.y + buttonRect.height / 2)},
+    {type: 'pointerDown', button: 0}, {type: 'pointerUp', button: 0},
+  ]}]);
+  await browser.releaseActions();
   await visible('~Text Entry');
   await step('02-alert-views');
 
@@ -90,8 +103,20 @@ try {
   await browser.waitUntil(async () => await field.getAttribute('value') === '42', {
     timeout: 60_000, timeoutMsg: 'Key actions did not enter 42',
   });
+  await browser.performActions([{type: 'key', id: 'keyboard', actions: [
+    {type: 'keyDown', value: '\uE003'}, {type: 'keyUp', value: '\uE003'},
+  ]}]);
+  await browser.waitUntil(async () => await field.getAttribute('value') === '4', {
+    timeout: 60_000, timeoutMsg: 'Backspace did not delete the final character',
+  });
+  await browser.performActions([{type: 'key', id: 'keyboard', actions: [
+    {type: 'keyDown', value: '2'}, {type: 'keyUp', value: '2'},
+  ]}]);
+  await browser.waitUntil(async () => await field.getAttribute('value') === '42', {
+    timeout: 60_000, timeoutMsg: 'Key actions did not restore 42',
+  });
   await assert.rejects(browser.performActions([{type: 'pointer', id: 'touch', parameters: {pointerType: 'touch'}, actions: []}]),
-    /Only a single key input source is supported/);
+    /Only a single viewport touch tap is supported/);
   await assert.rejects(browser.performActions([{type: 'key', id: 'keyboard', actions: [{type: 'keyUp', value: 'z'}]}]),
     /Key up must match a preceding key down/);
   await assert.rejects(browser.performActions([{type: 'key', id: 'keyboard', actions: [

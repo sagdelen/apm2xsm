@@ -29,6 +29,8 @@
     "test:e2e:inspector": "node tests/e2e/web-inspector.mjs",
     "test:e2e:session": "node tests/e2e/session-isolation.mjs",
     "test:e2e:cross-process": "node tests/e2e/cross-process-isolation.mjs",
+    "test:e2e:crash-isolation": "node tests/e2e/crash-isolation.mjs",
+    "test:guard": "node tests/e2e/device-guard.mjs",
     "test:e2e:lifecycle": "node tests/e2e/app-lifecycle.mjs",
     "test:e2e:multi-device": "node tests/e2e/multi-device.mjs"
   },

@@ -22,7 +22,31 @@ baseline. The owner approved those demonstrated scopes; that was **not**
 approval of complete XCUITest compatibility. See [COMPATIBILITY.md](COMPATIBILITY.md)
 for actual M3 evidence and limitations.
 
-## Upcoming milestones
+## Implementation gate: backend feasibility
+
+[The feasibility review (#34)](https://github.com/sagdelen/apm2xsm/issues/34)
+blocks M4 implementation. M4–M8 below are provisional work buckets, not an
+approved delivery sequence. Map each pinned contract item to the observable
+behavior it needs, a shared backend primitive, platform applicability, and
+evidence or a specific blocker. Use a representative probe per shared
+primitive, not one redundant device run per alias. Reference-host access
+[#13](https://github.com/sagdelen/apm2xsm/issues/13) should be pursued in
+parallel rather than waiting until M8.
+
+Initial discovery from the local x86sim 0.12.8 help lists `snapshot`,
+`drag`, `swipe`, `pinch`, `inspect`, `push`, `location`, `privacy`, and
+`biometric` commands. This establishes candidate primitives only. For
+example, a swipe command does not establish W3C action sequencing, and
+`inspect` does not establish deterministic attachment to an app WKWebView.
+The first architecture probes should distinguish those behaviors on public
+fixtures and dedicated devices before choosing an implementation.
+
+Exit with a revised delivery plan and a list of release blockers: every
+contract item must map to a disposition, with specific outstanding probes
+or named external blockers. A blocker stays visible; it is not permission
+to remove the item from the compatibility claim.
+
+## Provisional milestones
 
 The [project board](https://github.com/users/sagdelen/projects/6) and
 [milestones](https://github.com/sagdelen/apm2xsm/milestones) track work and

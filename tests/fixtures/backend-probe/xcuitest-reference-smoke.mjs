@@ -52,6 +52,7 @@ try {
         'appium:platformVersion': '26.5',
         'appium:udid': udid,
         'appium:app': appPath,
+        'appium:isHeadless': true,
         'appium:noReset': false,
         'appium:newCommandTimeout': 90,
       },

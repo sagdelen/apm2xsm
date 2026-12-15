@@ -29,6 +29,8 @@ intended to be required to run tests.
 
 See the [M3 compatibility baseline](COMPATIBILITY.md) for the pinned XCUITest
 reference, verified behavior, known gaps, and reproduction commands.
+The [per-item compatibility inventory](COMPATIBILITY-INVENTORY.md) and
+[roadmap](ROADMAP.md) track the broader upstream surface and planned work.
 
 ## M1 Safari proof of concept
 

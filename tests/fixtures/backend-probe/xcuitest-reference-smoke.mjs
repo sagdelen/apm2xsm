@@ -17,18 +17,19 @@ const report = {
 };
 let sessionId;
 
-async function request(path, method = 'GET', body) {
+async function request(path, method = 'GET', body, timeoutMs = 180000) {
   const response = await fetch(`${server}${path}`, {
     method,
     headers: body === undefined ? undefined : {'content-type': 'application/json'},
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(180000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
+  const raw = await response.text();
   let payload;
   try {
-    payload = await response.json();
-  } catch {
-    payload = {raw: await response.text()};
+    payload = JSON.parse(raw);
+  } catch (cause) {
+    throw new Error(`HTTP ${response.status}: expected JSON, received ${raw.slice(0, 1000)}`, {cause});
   }
   if (!response.ok || payload.value?.error) {
     const error = new Error(`HTTP ${response.status}: ${JSON.stringify(payload)}`);
@@ -53,11 +54,14 @@ try {
         'appium:udid': udid,
         'appium:app': appPath,
         'appium:isHeadless': true,
+        'appium:showXcodeLog': true,
+        'appium:wdaLaunchTimeout': 300000,
+        'appium:wdaStartupRetries': 1,
         'appium:noReset': false,
         'appium:newCommandTimeout': 90,
       },
     },
-  });
+  }, 600000);
   sessionId = created.sessionId;
   report.session = {created: true, sessionId, capabilities: created.capabilities};
 

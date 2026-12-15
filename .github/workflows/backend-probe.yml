@@ -81,7 +81,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/fixture/BackendProbe.zip" -d "$RUNNER_TEMP/fixture-app"
           app="$RUNNER_TEMP/fixture-app/BackendProbe.app"
           plutil -lint "$app/Info.plist"
-          node - "$RUNNER_TEMP/fixture-app/Info.plist" <<'NODE'
+          node - "$app/Info.plist" <<'NODE'
           const fs = require('node:fs');
           const plist = fs.readFileSync(process.argv[2], 'utf8');
           if (!plist.includes('<string>org.apm2xsm.backend-probe</string>')) {

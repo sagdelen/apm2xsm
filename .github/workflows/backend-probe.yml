@@ -23,7 +23,7 @@ jobs:
           xcrun simctl list devices available
 
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -53,4 +53,77 @@ jobs:
           name: backend-probe-arm64-simulator
           path: ${{ runner.temp }}/BackendProbe.zip
           if-no-files-found: error
+          retention-days: 7
+
+  stock-xcuitest-reference:
+    runs-on: macos-26
+    needs: build
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.24.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-probe-arm64-simulator
+          path: ${{ runner.temp }}/fixture
+      - name: Run pinned stock driver on the nearest hosted iOS runtime
+        env:
+          APPIUM_HOME: ${{ runner.temp }}/appium-home
+        run: |
+          set -euo pipefail
+          xcodebuild -version | tee "$RUNNER_TEMP/reference-env.txt"
+          xcrun --sdk iphonesimulator --show-sdk-version | tee -a "$RUNNER_TEMP/reference-env.txt"
+          xcrun simctl list runtimes | tee -a "$RUNNER_TEMP/reference-env.txt"
+          npm ci
+          ./node_modules/.bin/appium driver install xcuitest@13.9.3
+          unzip -q "$RUNNER_TEMP/fixture/BackendProbe.zip" -d "$RUNNER_TEMP/fixture-app"
+          app="$RUNNER_TEMP/fixture-app/BackendProbe.app"
+          plutil -lint "$app/Info.plist"
+          node - "$RUNNER_TEMP/fixture-app/Info.plist" <<'NODE'
+          const fs = require('node:fs');
+          const plist = fs.readFileSync(process.argv[2], 'utf8');
+          if (!plist.includes('<string>org.apm2xsm.backend-probe</string>')) {
+            throw new Error('Unexpected fixture bundle identifier');
+          }
+          NODE
+          udid=$(node --input-type=module -e '
+            import {execFileSync} from "node:child_process";
+            const data = JSON.parse(execFileSync("xcrun", ["simctl", "list", "devices", "available", "-j"], {encoding:"utf8"}));
+            const devices = data.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-5"] ?? [];
+            const device = devices.find(item => item.name === "iPhone 17 Pro");
+            if (!device) throw new Error("iOS 26.5 iPhone 17 Pro simulator not available");
+            console.log(device.udid);
+          ')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          ./node_modules/.bin/appium --address 127.0.0.1 --port 4723 >"$RUNNER_TEMP/appium-reference.log" 2>&1 &
+          appium_pid=$!
+          trap 'kill "$appium_pid" 2>/dev/null || true; wait "$appium_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for _ in {1..120}; do
+            if ! kill -0 "$appium_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/appium-reference.log"
+              exit 1
+            fi
+            if curl --silent --fail --max-time 1 http://127.0.0.1:4723/status >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          [[ "$ready" == true ]]
+          node tests/fixtures/backend-probe/xcuitest-reference-smoke.mjs \
+            http://127.0.0.1:4723 "$udid" "$app" "$RUNNER_TEMP/xcuitest-reference.json"
+          cat "$RUNNER_TEMP/xcuitest-reference.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xcuitest-reference-26-5
+          path: |
+            ${{ runner.temp }}/reference-env.txt
+            ${{ runner.temp }}/appium-reference.log
+            ${{ runner.temp }}/xcuitest-reference.json
+          if-no-files-found: warn
           retention-days: 7

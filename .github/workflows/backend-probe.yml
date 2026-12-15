@@ -8,6 +8,20 @@ permissions:
   contents: read
 
 jobs:
+  reference-preflight:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - name: Report stock XCUITest runner capabilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcode-select -p
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available
+
   build:
     runs-on: macos-15
     timeout-minutes: 10

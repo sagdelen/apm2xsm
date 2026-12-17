@@ -40,3 +40,66 @@ checker requires complete lifecycles and start-to-end durations of
 800-1,200 ms for each requested 1,000 ms primitive. It does not test
 arbitrary W3C ticks, cancellations, Inspector navigation races, or stock
 XCUITest parity.
+
+## Mixed contact lifetimes (experimental engine)
+
+`mixed-contacts.patch` targets x86sim 0.12.8 at commit
+`2ad007a4725d0546967d1ac12408da8d345d6d0f`. It is not a product protocol.
+Apply it to a disposable engine checkout and build only the iOS simulator
+helper with `X86SIM_MIXED_TOUCH_PROBE` defined. For the upstream Linux
+cross-build, prepare the local SDKs as described in x86sim's
+`docs/DEVELOPMENT.md`, then from the engine checkout:
+
+```bash
+sed 's/\r$//' /path/to/mixed-contacts.patch | git apply -
+X=$PWD
+X86SIM_ROOT=$PWD
+source build/linux-env.sh
+h=host/indigohid
+xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator \
+  -O1 -Wall -DX86SIM_MIXED_TOUCH_PROBE -framework CoreFoundation \
+  -Wl,-sectcreate,__TEXT,__entitlements,"$h/indigohid.entitlements" \
+  -o indigohid-probe "$h/indigohid.c"
+```
+
+Stage that helper at `app/0.12.8/host/indigohid/arm64/indigohid` in a
+**separate** `X86SIM_DATA` tree with its own `X86SIM_CACHE`. Copy the
+installed `app/0.12.8` and `devicemodels` into that tree before staging the
+helper. Use the existing authorized Apple components via `X86SIM_APPLESIM`
+and link the existing iOS 27.2 runtime under the isolated `runtimes`
+directory. Do not replace the installed helper or reuse an existing device.
+Boot a disposable iPhone 18 Pro on build `24B8117` using only the isolated
+tree. Verify the device's `LaunchDaemons/com.x86sim.indigohid.plist` points
+to the patched binary, then install the verified fixture. The observed run
+used `BackendProbe.zip` from [run 49528690281](https://github.com/sagdelen/apm2xsm/actions/runs/49528690281)
+with SHA-256 `04858647b7b1b0d95f33e0854c2c3e32ebcd10acfc6c2e70c9bfb39154fcdffa`.
+Launch `org.apm2xsm.backend-probe` and wait for `app-state` to report it in the
+foreground before selecting Native Touch. Confirm the empty trace and
+portrait surface `[12,117,378,711]` on a 402-by-874-point screen. Pass only
+that device's socket and the fixture's trace file:
+
+```bash
+python3 check-mixed-contacts.py /path/to/data/simhid.sock \
+  /path/to/fixture/Documents/touch-events.jsonl /path/to/new-evidence
+```
+
+The checker first exercises the legacy paired-contact control, then tests
+both orders: A-down, B-down, B-up while A stays active, A-move with the same
+UIKit identity, A-up; and a fresh A-down/B-down, A-up while B stays active,
+B-move with the same UIKit identity, B-up. In each sequence it requires one
+begin and end per identity, no duplicate ends or cancellations, contiguous
+callbacks, and no contacts left active. An `ok queued` socket reply does not
+count as a UIKit callback. Stop the disposable device even if the check
+fails. This probe does not test cancellation, more than two touches, or W3C
+tick timing.
+
+The live run on WSL2 produced 16 consecutive UIKit callbacks, including the
+legacy control. The legacy single-up left both control contacts active;
+paired-up ended both. In the B-first sequence, B (ID 3) ended with only A
+(ID 2) active; A then moved to `(205, 355)` in view coordinates under the
+same ID and ended. In the mirrored sequence, A (ID 4) ended with only B
+(ID 5) active; B moved to `(205, 355)` under the same ID and ended. Neither
+sequence produced cancellations or left contacts active. The opt-in
+experimental encoder change preserves the legacy control; this demonstrates
+both independent-lift orders with the patched helper, not stock x86sim or
+general W3C/Appium/XCUITest compatibility.

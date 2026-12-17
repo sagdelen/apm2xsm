@@ -8,6 +8,7 @@ const report = {
   reference: {
     appium: '4.0.2',
     xcuitest: '13.9.3',
+    webdriveragent: process.env.WDA_VERSION ?? null,
     expectedRuntime: 'iOS 26.5 on Xcode 26.6',
     targetRuntime: 'x86sim iOS 27.2 (24B8117)',
   },
@@ -17,8 +18,8 @@ const report = {
 };
 let sessionId;
 
-async function request(path, method = 'GET', body, timeoutMs = 180000) {
-  const response = await fetch(`${server}${path}`, {
+async function request(path, method = 'GET', body, timeoutMs = 180000, baseUrl = server) {
+  const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers: body === undefined ? undefined : {'content-type': 'application/json'},
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -55,6 +56,8 @@ try {
         'appium:app': appPath,
         'appium:isHeadless': true,
         'appium:showXcodeLog': true,
+        'appium:usePrebuiltWDA': true,
+        'appium:wdaLocalPort': 8100,
         'appium:wdaLaunchTimeout': 300000,
         'appium:wdaStartupRetries': 1,
         'appium:noReset': false,
@@ -64,6 +67,7 @@ try {
   }, 600000);
   sessionId = created.sessionId;
   report.session = {created: true, sessionId, capabilities: created.capabilities};
+  report.wdaStatus = await request('/status', 'GET', undefined, 10000, 'http://127.0.0.1:8100');
 
   const endpoint = `/session/${encodeURIComponent(sessionId)}`;
   let contexts;

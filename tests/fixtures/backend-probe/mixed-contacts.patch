@@ -1,0 +1,150 @@
+diff --git a/host/indigohid/indigohid.c b/host/indigohid/indigohid.c
+--- a/host/indigohid/indigohid.c
++++ b/host/indigohid/indigohid.c
+@@ -311,5 +311,5 @@
+ 	if (type == IND_NS_LDOWN && (s->touching || s->touching2)) {
+ 		double p[2] = { x, y };
+-		send_msg(ind_touch(&s->st, p, NULL, s->target, IND_NS_LUP, 1, 1, 0, now_ns()));
++		send_msg(ind_touch(&s->st, p, NULL, s->target, IND_NS_LUP, 1, 1, 0, now_ns(), 0));
+ 		s->touching2 = 0;
+ 	}
+@@ -318,5 +318,5 @@
+ 	// the edge a touch began on stays on all its messages (Simulator's TouchEvent.edge is the touch's)
+ 	if (type == IND_NS_LDOWN) s->edge = edge;
+ 	double p[2] = { x, y };
+-	uint8_t* m = ind_touch(&s->st, p, NULL, s->target, type, 1, 1, (unsigned)s->edge, now_ns());
++	uint8_t* m = ind_touch(&s->st, p, NULL, s->target, type, 1, 1, (unsigned)s->edge, now_ns(), 0);
+ 	if (m) send_msg(m);   // NULL: a move within 16 ms of the last message, dropped as SimulatorKit drops it
+@@ -330,5 +330,5 @@
+ 	if (type == IND_NS_LDOWN && (s->touching || s->touching2)) {
+ 		double p[2] = { x1, y1 };
+-		send_msg(ind_touch(&s->st, p, NULL, s->target, IND_NS_LUP, 1, 1, 0, now_ns()));
++		send_msg(ind_touch(&s->st, p, NULL, s->target, IND_NS_LUP, 1, 1, 0, now_ns(), 0));
+ 	}
+ 	s->touching2 = type != IND_NS_LUP;
+@@ -337,6 +337,58 @@
+-	uint8_t* m = ind_touch(&s->st, p, q, s->target, type, 1, 1, 0, now_ns());
++	uint8_t* m = ind_touch(&s->st, p, q, s->target, type, 1, 1, 0, now_ns(), 0);
+ 	if (m) send_msg(m);
+ }
+ 
++#ifdef X86SIM_MIXED_TOUCH_PROBE
++static const char* probe_secondary(struct screen* s, int add, const double p[2], const double q[2]) {
++	if (platform != P_IOS || s != &screens[0]) return "error display\n";
++	for (int i = 0; i < 2; i++) {
++		if (!(p[i] >= 0 && p[i] <= 1) || (add && !(q[i] >= 0 && q[i] <= 1)))
++			return "error coordinates\n";
++	}
++	if (!touch_gate()) return "error not-ready\n";
++	if (add ? (!s->touching || s->touching2 || s->st.had_second)
++	        : (!s->touching2 || !s->touching || !s->st.had_second))
++		return "error contact-state\n";
++
++	struct ind_touch_state next = s->st;
++	// The existing encoder changes the second contact while A stays in a drag.
++	uint8_t* m = ind_touch(&next, p, add ? q : NULL, s->target, IND_NS_LDRAGGED,
++	                       1, 1, (unsigned)s->edge, now_ns(), 0);
++	if (!m) return "error frame-unavailable\n";
++	if (send_msg(m) != 0) return "error delivery\n";
++	s->st = next;
++	s->touching = 1;
++	s->touching2 = add;
++	note_input();
++	return "ok queued\n";
++}
++
++static const char* probe_primary(struct screen* s, int phase, const double p[2], const double q[2]) {
++	if (platform != P_IOS || s != &screens[0]) return "error display\n";
++	int keep_second = phase != 3;
++	for (int i = 0; i < 2; i++) {
++		if (!(p[i] >= 0 && p[i] <= 1) ||
++		    (keep_second && !(q[i] >= 0 && q[i] <= 1)))
++			return "error coordinates\n";
++	}
++	if (!touch_gate()) return "error not-ready\n";
++	if (phase == 1 ? (!s->touching || !s->touching2 || !s->st.had_second)
++	               : (s->touching || !s->touching2 || !s->st.had_second))
++		return "error contact-state\n";
++
++	struct ind_touch_state next = s->st;
++	// Keep the primary lifted while a supplied secondary point remains active.
++	uint8_t* m = ind_touch(&next, p, keep_second ? q : NULL, s->target, IND_NS_LUP,
++	                       1, 1, (unsigned)s->edge, now_ns(), 1);
++	if (!m) return "error frame-unavailable\n";
++	if (send_msg(m) != 0) return "error delivery\n";
++	s->st = next;
++	s->touching = 0;
++	s->touching2 = keep_second;
++	note_input();
++	return "ok queued\n";
++}
++#endif
++
+ // ---- keys
+ 
+@@ -749,5 +801,29 @@
+ 	struct screen* s = cur_screen ? cur_screen : &screens[0];
+ 	if (platform == P_TV && (!strncmp(line, "touch", 5))) { slog("no touchscreen on this device: %s", line); return; }
++#ifdef X86SIM_MIXED_TOUCH_PROBE
++	if (!strncmp(line, "probe-touch2 ", 13)) {
++		const char* reply = "error syntax\n";
++		int end = 0;
++		if (sscanf(line, "probe-touch2 add %lf %lf %lf %lf %n", &x, &y, &x2, &y2, &end) == 4 &&
++		    end > 0 && !line[end])
++			reply = probe_secondary(s, 1, (double[]){x, y}, (double[]){x2, y2});
++		else if (sscanf(line, "probe-touch2 lift %lf %lf %n", &x, &y, &end) == 2 &&
++		         end > 0 && !line[end])
++			reply = probe_secondary(s, 0, (double[]){x, y}, NULL);
++		else if (sscanf(line, "probe-touch2 up-primary %lf %lf %lf %lf %n",
++		                &x, &y, &x2, &y2, &end) == 4 && end > 0 && !line[end])
++			reply = probe_primary(s, 1, (double[]){x, y}, (double[]){x2, y2});
++		else if (sscanf(line, "probe-touch2 move-secondary %lf %lf %lf %lf %n",
++		                &x, &y, &x2, &y2, &end) == 4 && end > 0 && !line[end])
++			reply = probe_primary(s, 2, (double[]){x, y}, (double[]){x2, y2});
++		else if (sscanf(line, "probe-touch2 up-secondary %lf %lf %n",
++		                &x, &y, &end) == 2 && end > 0 && !line[end])
++			reply = probe_primary(s, 3, (double[]){x, y}, NULL);
++		size_t len = strlen(reply);
++		if (write(cl->fd, reply, len) != (ssize_t)len) slog("probe-touch2: reply not written");
++		return;
++	}
++#endif
+ 	if (!strncmp(line, "raw ", 4)) {   // a message's bytes from 0x18 (debugging: tests/indigo)
+ 		size_t len = strlen(line + 4) / 2;
+ 		if (len < 8) return;
+diff --git a/tests/indigo/indigo_cases.c b/tests/indigo/indigo_cases.c
+--- a/tests/indigo/indigo_cases.c
++++ b/tests/indigo/indigo_cases.c
+@@ -19,5 +19,5 @@
+ static void touch(const char* name, double x, double y, const double* p2, int type, int edge) {
+ 	double p[2] = { x, y };
+-	dump(name, ind_touch(&st, p, p2, IND_TGT_TOUCH, type, 1, 1, edge, clk));
++	dump(name, ind_touch(&st, p, p2, IND_TGT_TOUCH, type, 1, 1, edge, clk, 0));
+ 	clk += 20000000ull;
+ }
+@@ -67,6 +67,6 @@
+ 	{
+ 		double p[2] = { 0.5, 0.5 };
+-		free(ind_touch(&st, p, NULL, IND_TGT_TOUCH, 1, 1, 1, 0, clk));
++		free(ind_touch(&st, p, NULL, IND_TGT_TOUCH, 1, 1, 1, 0, clk, 0));
+ 		clk += 1000000ull;
+-		dump("touch_fast_drag", ind_touch(&st, p, NULL, IND_TGT_TOUCH, 6, 1, 1, 0, clk));
++		dump("touch_fast_drag", ind_touch(&st, p, NULL, IND_TGT_TOUCH, 6, 1, 1, 0, clk, 0));
+ 		clk += 20000000ull;
+diff --git a/host/indigohid/indigo.h b/host/indigohid/indigo.h
+--- a/host/indigohid/indigo.h
++++ b/host/indigohid/indigo.h
+@@ -157,3 +157,3 @@
+ static inline uint8_t* ind_touch(struct ind_touch_state* st, const double* p, const double* p2, uint32_t target,
+-	unsigned type, double w, double h, unsigned edge, uint64_t ns) {
++	unsigned type, double w, double h, unsigned edge, uint64_t ns, int keep_second_on_primary_up) {
+ 	static const uint32_t edges[5] = { 0, 0x02040000, 0x08040000, 0x01040000, 0x04040000 };
+@@ -189,5 +189,7 @@
+ 		uint32_t mask2 = 3, now_second = 0;
+-		if (type == IND_NS_LUP || type == 4) {
++		if (type == IND_NS_LUP && p2 && st->had_second && keep_second_on_primary_up) {
++			mask2 = 4; now_second = 1;
++		} else if (type == IND_NS_LUP || type == 4) {
+ 			mask2 = 3; now_second = 0;
+ 		} else if (p2 && st->had_second) {
+ 			mask2 = 4; now_second = 1;

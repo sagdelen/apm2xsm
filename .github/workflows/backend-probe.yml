@@ -78,6 +78,11 @@ jobs:
           xcrun simctl list runtimes | tee -a "$RUNNER_TEMP/reference-env.txt"
           npm ci
           ./node_modules/.bin/appium driver install xcuitest@13.9.3
+          wda_package=$(find "$APPIUM_HOME" -path '*/node_modules/appium-webdriveragent/package.json' -print -quit)
+          test -n "$wda_package"
+          wda_version=$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$wda_package")
+          printf 'Resolved appium-webdriveragent: %s\n' "$wda_version" | tee -a "$RUNNER_TEMP/reference-env.txt"
+          printf 'WDA_VERSION=%s\n' "$wda_version" >> "$GITHUB_ENV"
           unzip -q "$RUNNER_TEMP/fixture/BackendProbe.zip" -d "$RUNNER_TEMP/fixture-app"
           app="$RUNNER_TEMP/fixture-app/BackendProbe.app"
           plutil -lint "$app/Info.plist"
@@ -98,6 +103,9 @@ jobs:
           ')
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
+          ./node_modules/.bin/appium driver run xcuitest build-wda \
+            --name "iPhone 17 Pro" --sdk 26.5 \
+            2>&1 | tee "$RUNNER_TEMP/wda-build.log"
           ./node_modules/.bin/appium --address 127.0.0.1 --port 4723 >"$RUNNER_TEMP/appium-reference.log" 2>&1 &
           appium_pid=$!
           trap 'kill "$appium_pid" 2>/dev/null || true; wait "$appium_pid" 2>/dev/null || true' EXIT
@@ -123,6 +131,7 @@ jobs:
           name: xcuitest-reference-26-5
           path: |
             ${{ runner.temp }}/reference-env.txt
+            ${{ runner.temp }}/wda-build.log
             ${{ runner.temp }}/appium-reference.log
             ${{ runner.temp }}/xcuitest-reference.json
           if-no-files-found: warn

@@ -212,6 +212,65 @@ try {
   });
 
   await runScenario(endpoint, elementId, {
+    name: 'staggered-two-pointer-equal-end-control',
+    actions: [
+      {
+        type: 'pointer',
+        id: 'staggered-a',
+        parameters: {pointerType: 'touch'},
+        actions: [
+          {type: 'pointerMove', duration: 0, origin: 'viewport', x: 120, y: 350},
+          {type: 'pointerDown', button: 0},
+          {type: 'pause', duration: 300},
+          {type: 'pointerUp', button: 0},
+        ],
+      },
+      {
+        type: 'pointer',
+        id: 'staggered-b',
+        parameters: {pointerType: 'touch'},
+        actions: [
+          {type: 'pause', duration: 100},
+          {type: 'pointerMove', duration: 0, origin: 'viewport', x: 260, y: 350},
+          {type: 'pointerDown', button: 0},
+          {type: 'pause', duration: 200},
+          {type: 'pointerUp', button: 0},
+        ],
+      },
+    ],
+  });
+
+  await runScenario(endpoint, elementId, {
+    name: 'simultaneous-two-pointer-one-moves-control',
+    actions: [
+      {
+        type: 'pointer',
+        id: 'moving-a',
+        parameters: {pointerType: 'touch'},
+        actions: [
+          {type: 'pointerMove', duration: 0, origin: 'viewport', x: 120, y: 350},
+          {type: 'pointerDown', button: 0},
+          {type: 'pause', duration: 400},
+          {type: 'pointerUp', button: 0},
+        ],
+      },
+      {
+        type: 'pointer',
+        id: 'moving-b',
+        parameters: {pointerType: 'touch'},
+        actions: [
+          {type: 'pointerMove', duration: 0, origin: 'viewport', x: 260, y: 350},
+          {type: 'pointerDown', button: 0},
+          {type: 'pause', duration: 200},
+          {type: 'pointerMove', duration: 100, origin: 'pointer', x: 40, y: 0},
+          {type: 'pause', duration: 100},
+          {type: 'pointerUp', button: 0},
+        ],
+      },
+    ],
+  });
+
+  await runScenario(endpoint, elementId, {
     name: 'overlapping-two-pointers-unequal-lifetimes',
     actions: [
       {

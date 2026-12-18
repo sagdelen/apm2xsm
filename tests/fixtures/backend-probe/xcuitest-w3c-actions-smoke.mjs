@@ -165,6 +165,53 @@ try {
   assert.equal(initialTrace.length, 0, 'Native touch trace must start empty');
 
   await runScenario(endpoint, elementId, {
+    name: 'single-pointer-move-control',
+    actions: [
+      {
+        type: 'pointer',
+        id: 'single-finger',
+        parameters: {pointerType: 'touch'},
+        actions: [
+          {type: 'pointerMove', duration: 0, origin: 'viewport', x: 120, y: 350},
+          {type: 'pointerDown', button: 0},
+          {type: 'pause', duration: 150},
+          {type: 'pointerMove', duration: 200, origin: 'pointer', x: 40, y: 0},
+          {type: 'pause', duration: 150},
+          {type: 'pointerUp', button: 0},
+        ],
+      },
+    ],
+  });
+
+  await runScenario(endpoint, elementId, {
+    name: 'symmetric-two-pointer-control',
+    actions: [
+      {
+        type: 'pointer',
+        id: 'symmetric-a',
+        parameters: {pointerType: 'touch'},
+        actions: [
+          {type: 'pointerMove', duration: 0, origin: 'viewport', x: 120, y: 350},
+          {type: 'pointerDown', button: 0},
+          {type: 'pause', duration: 200},
+          {type: 'pointerUp', button: 0},
+        ],
+      },
+      {
+        type: 'pointer',
+        id: 'symmetric-b',
+        parameters: {pointerType: 'touch'},
+        actions: [
+          {type: 'pointerMove', duration: 0, origin: 'viewport', x: 260, y: 350},
+          {type: 'pointerDown', button: 0},
+          {type: 'pause', duration: 200},
+          {type: 'pointerUp', button: 0},
+        ],
+      },
+    ],
+  });
+
+  await runScenario(endpoint, elementId, {
     name: 'overlapping-two-pointers-unequal-lifetimes',
     actions: [
       {

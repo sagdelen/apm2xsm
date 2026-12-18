@@ -13,6 +13,12 @@ Evidence links apply to the particular operation's reported case only. Unit test
 
 Scope is the static maps and reference pages linked per section, not all WebDriver standards versions, all Appium plugins/server extensions, dynamic routes, WebKit protocols or WebDriverAgent's separate API. The present execution target is an iOS simulator on x86sim; real-device, tvOS/watchOS and WDA-dependent features remain visible for feasibility assessment, with no decision that they are excluded from the final compatibility goal. Upstream docs and maps can differ; undocumented or dynamically registered entries are not presumed absent. Endpoint paths omit any configured Appium base path.
 
+## Shared backend dependency groups
+
+The **Backend group** column assigns every catalog row to one or more shared implementation dependencies; a cross-context contract can belong to multiple groups. This is a first-pass architecture map, not a coverage claim or a substitute for checking each pinned handler and its observable success/error semantics. <code>SESSION</code> covers Appium protocol/session control; <code>AX</code> accessibility hierarchy and element identity; <code>INPUT</code> W3C input, touch and keyboard; <code>WEB</code> WebKit Inspector and browser contexts; <code>APP</code> app lifecycle and data isolation; <code>DEVICE</code> simulator/device services; <code>OBS</code> media, logs and diagnostics; <code>HOST</code> XCTest/WDA and host integration; <code>BIDI</code> BiDi protocol/events. <code>SESSION</code>-grouped generic protocol rows may be implemented by Appium itself and need not imply an x86sim primitive. Multi-group rows are intentional where the same endpoint or capability spans backends.
+
+Groups prioritize shared backend questions, not milestone approval or a delivery sequence. The highest-order feasibility gates are: (1) AX identity and selector semantics, (2) W3C multi-source timing/cancellation, (3) exact WebKit target discovery and stale-target rejection, (4) app install/reset/isolation, then (5) simulator services and host-bound XCTest/WDA features. <code>OBS</code> and <code>BIDI</code> remain broad contract families whose implementation dependency depends on their exact entries. A group is not closed by one representative success; every row still needs a disposition, and a barrier must name the missing API/service and evidence.
+
 ## Source manifest and extraction boundaries
 
 The generator fetches exactly these nine files from the single pinned XCUITest commit via GitHub's contents API: [method-map.ts](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/lib/method-map.ts), [execute-method-map.ts](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/lib/execute-method-map.ts), and reference pages [commands](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/commands.md), [execute methods](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/execute-methods.md), [capabilities](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/capabilities.md), [locators](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/locator-strategies.md), [settings](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/settings.md), [attributes](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/element-attributes.md), and [BiDi](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md). It reads the local locked packages @appium/base-driver, @appium/types, TypeScript and package-lock.json; [base route assembly](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/protocol/routes/index.ts), [base BiDi assembly](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/protocol/bidi-commands/index.ts), [standard capabilities](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/basedriver/capabilities.ts) and [generic constraints](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/types/lib/constraints.ts) identify their upstream sources. Local evidence is [COMPATIBILITY.md](COMPATIBILITY.md), [driver source](src/index.ts), and the specific linked e2e/unit files.
@@ -23,291 +29,291 @@ HTTP uses the final assembled BaseDriver map, not all shadowed intermediate defi
 
 One row per distinct method/path in the *union* of the locked BaseDriver `METHOD_MAP`, XCUITest's static `newMethodMap` and XCUITest's HTTP documentation. “B” means generic server/base-driver route; “X” means XCUITest-specific static registration; “D” is the documented command name. An overlap is one row; X or D is not proof the target registers it. B includes W3C, JSONWP, MJSONWP, Appium and extension routes, not only routes actually exposed by the target. Sources: [base-driver maps](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/protocol/routes/index.ts), [XCUITest method-map](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/lib/method-map.ts), [XCUITest HTTP documentation](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/commands.md). Route dispatch, installed plugins, proxying, and handler availability are not determined by the map. Some generic routes are server-level, not driver-specific.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `DELETE /session/:sessionId` | L | B (W3C): `deleteSession`; session cleanup; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
-| `DELETE /session/:sessionId/actions` | L | B (W3C): `releaseActions`; returns after completed action; no held-input release semantics; [source](src/index.ts#L584-L587); [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L56-L115) |
-| `DELETE /session/:sessionId/cookie` | ? | B (W3C): `deleteCookies`; Not audited |
-| `DELETE /session/:sessionId/cookie/:name` | ? | B (W3C): `deleteCookie`; Not audited |
-| `DELETE /session/:sessionId/deviceposture` | ? | B (spec extensions): `clearDevicePosture`; Not audited |
-| `DELETE /session/:sessionId/pressuresource/:pressureSourceType` | ? | B (spec extensions): `deleteVirtualPressureSource`; Not audited |
-| `DELETE /session/:sessionId/sensor/:sensorType` | ? | B (spec extensions): `deleteVirtualSensor`; Not audited |
-| `DELETE /session/:sessionId/webauthn/authenticator/:authenticatorId` | ? | B (spec extensions): `removeVirtualAuthenticator`; Not audited |
-| `DELETE /session/:sessionId/webauthn/authenticator/:authenticatorId/credentials` | ? | B (spec extensions): `removeAllAuthCredentials`; Not audited |
-| `DELETE /session/:sessionId/webauthn/authenticator/:authenticatorId/credentials/:credentialId` | ? | B (spec extensions): `removeAuthCredential`; Not audited |
-| `DELETE /session/:sessionId/window` | ? | B (W3C): `closeWindow`; Not audited |
-| `GET /appium/sessions` | ? | B (Appium): `getAppiumSessions`; Not audited |
-| `GET /session/:sessionId/alert/text` | ? | B (W3C): `getAlertText`; Not audited |
-| `GET /session/:sessionId/appium/capabilities` | ? | B (Appium): `getAppiumSessionCapabilities`; Not audited |
-| `GET /session/:sessionId/appium/commands` | ? | B (Appium): `listCommands`; Not audited |
-| `GET /session/:sessionId/appium/context` | ? | B (Appium): `getCurrentContext`; Not audited |
-| `GET /session/:sessionId/appium/contexts` | ? | B (Appium): `getContexts`; Not audited |
-| `GET /session/:sessionId/appium/device/is_keyboard_shown` | ? | B (Appium device): `isKeyboardShown`; Not audited |
-| `GET /session/:sessionId/appium/device/orientation` | ? | B (Appium device): `getOrientation`; Not audited |
-| `GET /session/:sessionId/appium/device/rotation` | ? | B (Appium device): `getRotation`; Not audited |
-| `GET /session/:sessionId/appium/device/system_time` | ? | B (Appium device): `getDeviceTime`; Not audited |
-| `GET /session/:sessionId/appium/extensions` | ? | B (Appium): `listExtensions`; Not audited |
-| `GET /session/:sessionId/appium/settings` | ? | B (Appium): `getSettings`; Not audited |
-| `GET /session/:sessionId/context` | L | B (MJSONWP): `getCurrentContext`; X: `getCurrentContext`; native and attached Safari context; [baseline](COMPATIBILITY.md), [context e2e](tests/e2e/native-context.mjs#L16-L24), [inspector e2e](tests/e2e/web-inspector.mjs#L120-L124) |
-| `GET /session/:sessionId/contexts` | L | B (MJSONWP): `getContexts`; X: `getContexts`; native and discovered Safari contexts; [baseline](COMPATIBILITY.md), [context e2e](tests/e2e/native-context.mjs#L16-L24), [inspector e2e](tests/e2e/web-inspector.mjs#L120-L124) |
-| `GET /session/:sessionId/cookie` | ? | B (W3C): `getCookies`; Not audited |
-| `GET /session/:sessionId/cookie/:name` | ? | B (W3C): `getCookie`; Not audited |
-| `GET /session/:sessionId/element/:elementId/attribute/:name` | L | B (W3C): `getAttribute`; native `value` only; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `GET /session/:sessionId/element/:elementId/computedlabel` | ? | B (W3C): `getComputedLabel`; Not audited |
-| `GET /session/:sessionId/element/:elementId/computedrole` | ? | B (W3C): `getComputedRole`; Not audited |
-| `GET /session/:sessionId/element/:elementId/css/:propertyName` | ? | B (W3C): `getCssProperty`; Not audited |
-| `GET /session/:sessionId/element/:elementId/displayed` | L | B (W3C): `elementDisplayed`; native alert button; frame intersection approximation; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `GET /session/:sessionId/element/:elementId/enabled` | ? | B (W3C): `elementEnabled`; Not audited |
-| `GET /session/:sessionId/element/:elementId/location` | ? | X: `getLocation`; D: `getLocation`; Not audited |
-| `GET /session/:sessionId/element/:elementId/location_in_view` | ? | X: `getLocationInView`; D: `getLocationInView`; Not audited |
-| `GET /session/:sessionId/element/:elementId/name` | ? | B (W3C): `getName`; Not audited |
-| `GET /session/:sessionId/element/:elementId/property/:name` | ? | B (W3C): `getProperty`; Not audited |
-| `GET /session/:sessionId/element/:elementId/rect` | L | B (W3C): `getElementRect`; native text field frame; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `GET /session/:sessionId/element/:elementId/screenshot` | ? | B (W3C): `getElementScreenshot`; Not audited |
-| `GET /session/:sessionId/element/:elementId/selected` | ? | B (W3C): `elementSelected`; Not audited |
-| `GET /session/:sessionId/element/:elementId/shadow` | ? | B (W3C): `elementShadowRoot`; Not audited |
-| `GET /session/:sessionId/element/:elementId/size` | ? | X: `getSize`; D: `getSize`; Not audited |
-| `GET /session/:sessionId/element/:elementId/text` | L | B (W3C): `getText`; native button text; attached Safari innerText; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `GET /session/:sessionId/element/active` | ? | B (W3C): `active`; Not audited |
-| `GET /session/:sessionId/fedcm/accountlist` | ? | B (spec extensions): `fedCMGetAccounts`; Not audited |
-| `GET /session/:sessionId/fedcm/getdialogtype` | ? | B (spec extensions): `fedCMGetDialogType`; Not audited |
-| `GET /session/:sessionId/fedcm/gettitle` | ? | B (spec extensions): `fedCMGetTitle`; Not audited |
-| `GET /session/:sessionId/location` | ? | X: `getGeoLocation`; D: `getGeoLocation`; Not audited |
-| `GET /session/:sessionId/log/types` | ? | X: `getLogTypes`; Not audited |
-| `GET /session/:sessionId/orientation` | ? | B (JSONWP): `getOrientation`; Not audited |
-| `GET /session/:sessionId/privacy` | ? | B (spec extensions): `getGlobalPrivacyControl`; Not audited |
-| `GET /session/:sessionId/rotation` | ? | B (MJSONWP): `getRotation`; X: `getRotation`; Not audited |
-| `GET /session/:sessionId/screenshot` | L | B (W3C): `getScreenshot`; PNG signature; [session e2e](tests/e2e/session-isolation.mjs#L45-L46); [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `GET /session/:sessionId/se/log/types` | ? | B (spec extensions): `getLogTypes`; Not audited |
-| `GET /session/:sessionId/sensor/:sensorType` | ? | B (spec extensions): `getVirtualSensorInfo`; Not audited |
-| `GET /session/:sessionId/source` | L | B (W3C): `getPageSource`; attached Safari page HTML only; native rejected; [baseline](COMPATIBILITY.md), [inspector e2e](tests/e2e/web-inspector.mjs#L102-L135) |
-| `GET /session/:sessionId/timeouts` | ? | B (W3C): `getTimeouts`; Not audited |
-| `GET /session/:sessionId/title` | ? | B (W3C): `title`; Not audited |
-| `GET /session/:sessionId/url` | L | B (W3C): `getUrl`; Safari URL with search query; [baseline](COMPATIBILITY.md), [Safari e2e](tests/e2e/safari-search.mjs#L16-L48) |
-| `GET /session/:sessionId/webauthn/authenticator/:authenticatorId/credentials` | ? | B (spec extensions): `getAuthCredential`; Not audited |
-| `GET /session/:sessionId/window` | ? | B (W3C): `getWindowHandle`; Not audited |
-| `GET /session/:sessionId/window/:windowhandle/size` | ? | X: `getWindowSize`; D: `getWindowSize`; Not audited |
-| `GET /session/:sessionId/window/handles` | ? | B (W3C): `getWindowHandles`; Not audited |
-| `GET /session/:sessionId/window/rect` | ? | B (W3C): `getWindowRect`; Not audited |
-| `GET /status` | ? | B (W3C): `getStatus`; Not audited |
-| `POST /session` | L | B (W3C): `createSession`; successful iOS session; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
-| `POST /session/:sessionId/:vendor/cdp/execute` | ? | B (spec extensions): `executeCdp`; Not audited |
-| `POST /session/:sessionId/actions` | L | B (W3C): `performActions`; single viewport tap and paired keys; limited sequences only; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L56-L115) |
-| `POST /session/:sessionId/alert/accept` | ? | B (W3C): `postAcceptAlert`; Not audited |
-| `POST /session/:sessionId/alert/dismiss` | ? | B (W3C): `postDismissAlert`; Not audited |
-| `POST /session/:sessionId/alert/text` | ? | B (W3C): `setAlertText`; Not audited |
-| `POST /session/:sessionId/appium/app/background` | ? | X: `background`; D: `background`; Not audited |
-| `POST /session/:sessionId/appium/app/strings` | ? | X: `getStrings`; D: `getStrings`; Not audited |
-| `POST /session/:sessionId/appium/context` | ? | B (Appium): `setContext`; Not audited |
-| `POST /session/:sessionId/appium/device/activate_app` | L | B (Appium device): `activateApp`; installed UIKitCatalog launch; [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
-| `POST /session/:sessionId/appium/device/app_installed` | L | B (Appium device): `isAppInstalled`; installed and absent bundle; [catalog e2e](tests/e2e/uikit-catalog.mjs#L39-L41); [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
-| `POST /session/:sessionId/appium/device/app_state` | L | B (Appium device): `queryAppState`; X: `queryAppState`; D: `queryAppState`; foreground and stopped app; [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
-| `POST /session/:sessionId/appium/device/get_clipboard` | ? | X: `getClipboard`; D: `getClipboard`; Not audited |
-| `POST /session/:sessionId/appium/device/hide_keyboard` | ? | B (Appium device): `hideKeyboard`; X: `hideKeyboard`; Not audited |
-| `POST /session/:sessionId/appium/device/install_app` | ? | B (Appium device): `installApp`; Not audited |
-| `POST /session/:sessionId/appium/device/is_locked` | ? | X: `isLocked`; D: `isLocked`; Not audited |
-| `POST /session/:sessionId/appium/device/lock` | ? | X: `lock`; D: `lock`; Not audited |
-| `POST /session/:sessionId/appium/device/orientation` | ? | B (Appium device): `setOrientation`; Not audited |
-| `POST /session/:sessionId/appium/device/pull_file` | ? | B (Appium device): `pullFile`; Not audited |
-| `POST /session/:sessionId/appium/device/pull_folder` | ? | B (Appium device): `pullFolder`; Not audited |
-| `POST /session/:sessionId/appium/device/push_file` | ? | B (Appium device): `pushFile`; Not audited |
-| `POST /session/:sessionId/appium/device/remove_app` | ? | B (Appium device): `removeApp`; Not audited |
-| `POST /session/:sessionId/appium/device/rotation` | ? | B (Appium device): `setRotation`; Not audited |
-| `POST /session/:sessionId/appium/device/set_clipboard` | ? | X: `setClipboard`; D: `setClipboard`; Not audited |
-| `POST /session/:sessionId/appium/device/shake` | ? | X: `mobileShake`; D: `mobileShake`; Not audited |
-| `POST /session/:sessionId/appium/device/system_time` | ? | B (Appium device): `getDeviceTime`; Not audited |
-| `POST /session/:sessionId/appium/device/terminate_app` | L | B (Appium device): `terminateApp`; running and stopped app; [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
-| `POST /session/:sessionId/appium/device/unlock` | ? | X: `unlock`; D: `unlock`; Not audited |
-| `POST /session/:sessionId/appium/element/:elementId/value` | ? | X: `setValueImmediate`; D: `setValueImmediate`; Not audited |
-| `POST /session/:sessionId/appium/events` | ? | B (Appium): `getLogEvents`; Not audited |
-| `POST /session/:sessionId/appium/log_event` | ? | B (Appium): `logCustomEvent`; Not audited |
-| `POST /session/:sessionId/appium/settings` | ? | B (Appium): `updateSettings`; Not audited |
-| `POST /session/:sessionId/appium/simulator/toggle_touch_id_enrollment` | ? | X: `toggleEnrollTouchId`; D: `toggleEnrollTouchId`; Not audited |
-| `POST /session/:sessionId/appium/simulator/touch_id` | ? | X: `touchId`; D: `touchId`; Not audited |
-| `POST /session/:sessionId/appium/start_recording_screen` | ? | X: `startRecordingScreen`; D: `startRecordingScreen`; Not audited |
-| `POST /session/:sessionId/appium/stop_recording_screen` | ? | X: `stopRecordingScreen`; D: `stopRecordingScreen`; Not audited |
-| `POST /session/:sessionId/back` | ? | B (W3C): `back`; Not audited |
-| `POST /session/:sessionId/context` | L | B (MJSONWP): `setContext`; X: `setContext`; native and attached Safari context switch; [baseline](COMPATIBILITY.md), [context e2e](tests/e2e/native-context.mjs#L16-L24), [inspector e2e](tests/e2e/web-inspector.mjs#L120-L124) |
-| `POST /session/:sessionId/cookie` | ? | B (W3C): `setCookie`; Not audited |
-| `POST /session/:sessionId/custom-handlers/set-mode` | ? | B (spec extensions): `setRPHRegistrationMode`; Not audited |
-| `POST /session/:sessionId/deviceposture` | ? | B (spec extensions): `setDevicePosture`; Not audited |
-| `POST /session/:sessionId/element` | L | B (W3C): `findElement`; native lookup; attached Safari CSS; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L27-L79), [inspector e2e](tests/e2e/web-inspector.mjs#L125-L135) |
-| `POST /session/:sessionId/element/:elementId/clear` | L | B (W3C): `clear`; native alert text field; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `POST /session/:sessionId/element/:elementId/click` | L | B (W3C): `click`; native UIKitCatalog button; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `POST /session/:sessionId/element/:elementId/element` | U | B (W3C): `findElementFromElement`; [scoped-search rejection](src/index.ts#L220-L245), [base dispatch](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/basedriver/commands/find.ts) |
-| `POST /session/:sessionId/element/:elementId/elements` | U | B (W3C): `findElementsFromElement`; [scoped-search rejection](src/index.ts#L220-L245), [base dispatch](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/basedriver/commands/find.ts) |
-| `POST /session/:sessionId/element/:elementId/submit` | ? | X: `submit`; D: `submit`; Not audited |
-| `POST /session/:sessionId/element/:elementId/value` | L | B (W3C): `setValue`; native alert text field; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `POST /session/:sessionId/elements` | L | B (W3C): `findElements`; native class list; attached Safari CSS list; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L27-L79), [inspector e2e](tests/e2e/web-inspector.mjs#L125-L135) |
-| `POST /session/:sessionId/execute/async` | ? | B (W3C): `executeAsync`; Not audited |
-| `POST /session/:sessionId/execute/sync` | ? | B (W3C): `execute`; Not audited |
-| `POST /session/:sessionId/fedcm/canceldialog` | ? | B (spec extensions): `fedCMCancelDialog`; Not audited |
-| `POST /session/:sessionId/fedcm/clickdialogbutton` | ? | B (spec extensions): `fedCMClickDialogButton`; Not audited |
-| `POST /session/:sessionId/fedcm/resetcooldown` | ? | B (spec extensions): `fedCMResetCooldown`; Not audited |
-| `POST /session/:sessionId/fedcm/selectaccount` | ? | B (spec extensions): `fedCMSelectAccount`; Not audited |
-| `POST /session/:sessionId/fedcm/setdelayenabled` | ? | B (spec extensions): `fedCMSetDelayEnabled`; Not audited |
-| `POST /session/:sessionId/forward` | ? | B (W3C): `forward`; Not audited |
-| `POST /session/:sessionId/frame` | ? | B (W3C): `setFrame`; Not audited |
-| `POST /session/:sessionId/frame/parent` | ? | B (W3C): `switchToParentFrame`; Not audited |
-| `POST /session/:sessionId/keys` | ? | X: `keys`; D: `keys`; Not audited |
-| `POST /session/:sessionId/location` | ? | X: `setGeoLocation`; D: `setGeoLocation`; Not audited |
-| `POST /session/:sessionId/log` | ? | X: `getLog`; Not audited |
-| `POST /session/:sessionId/orientation` | ? | B (JSONWP): `setOrientation`; Not audited |
-| `POST /session/:sessionId/permissions` | ? | B (spec extensions): `setPermissions`; Not audited |
-| `POST /session/:sessionId/pressuresource` | ? | B (spec extensions): `createVirtualPressureSource`; Not audited |
-| `POST /session/:sessionId/pressuresource/:pressureSourceType` | ? | B (spec extensions): `updateVirtualPressureSource`; Not audited |
-| `POST /session/:sessionId/print` | ? | B (W3C): `printPage`; Not audited |
-| `POST /session/:sessionId/privacy` | ? | B (spec extensions): `setGlobalPrivacyControl`; Not audited |
-| `POST /session/:sessionId/refresh` | ? | B (W3C): `refresh`; Not audited |
-| `POST /session/:sessionId/reporting/generate_test_report` | ? | B (spec extensions): `generateTestReport`; Not audited |
-| `POST /session/:sessionId/rotation` | ? | B (MJSONWP): `setRotation`; X: `setRotation`; Not audited |
-| `POST /session/:sessionId/se/log` | ? | B (spec extensions): `getLog`; Not audited |
-| `POST /session/:sessionId/secure-payment-confirmation/set-mode` | ? | B (spec extensions): `setSPCTransactionMode`; Not audited |
-| `POST /session/:sessionId/sensor` | ? | B (spec extensions): `createVirtualSensor`; Not audited |
-| `POST /session/:sessionId/sensor/:sensorType` | ? | B (spec extensions): `updateVirtualSensorReading`; Not audited |
-| `POST /session/:sessionId/shadow/:shadowId/element` | ? | B (W3C): `findElementFromShadowRoot`; Not audited |
-| `POST /session/:sessionId/shadow/:shadowId/elements` | ? | B (W3C): `findElementsFromShadowRoot`; Not audited |
-| `POST /session/:sessionId/storageaccess` | ? | B (spec extensions): `setStorageAccess`; Not audited |
-| `POST /session/:sessionId/timeouts` | ? | B (W3C): `timeouts`; Not audited |
-| `POST /session/:sessionId/url` | L | B (W3C): `setUrl`; Safari HTTP(S) URL; [baseline](COMPATIBILITY.md), [Safari e2e](tests/e2e/safari-search.mjs#L16-L48) |
-| `POST /session/:sessionId/webauthn/authenticator` | ? | B (spec extensions): `addVirtualAuthenticator`; Not audited |
-| `POST /session/:sessionId/webauthn/authenticator/:authenticatorId/credential` | ? | B (spec extensions): `addAuthCredential`; Not audited |
-| `POST /session/:sessionId/webauthn/authenticator/:authenticatorId/uv` | ? | B (spec extensions): `setUserAuthVerified`; Not audited |
-| `POST /session/:sessionId/window` | ? | B (W3C): `setWindow`; Not audited |
-| `POST /session/:sessionId/window/fullscreen` | ? | B (W3C): `fullScreenWindow`; Not audited |
-| `POST /session/:sessionId/window/maximize` | ? | B (W3C): `maximizeWindow`; Not audited |
-| `POST /session/:sessionId/window/minimize` | ? | B (W3C): `minimizeWindow`; Not audited |
-| `POST /session/:sessionId/window/new` | ? | B (W3C): `createNewWindow`; Not audited |
-| `POST /session/:sessionId/window/rect` | ? | B (W3C): `setWindowRect`; Not audited |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `DELETE /session/:sessionId` | SESSION | L | B (W3C): `deleteSession`; session cleanup; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
+| `DELETE /session/:sessionId/actions` | INPUT | L | B (W3C): `releaseActions`; returns after completed action; no held-input release semantics; [source](src/index.ts#L584-L587); [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L56-L115) |
+| `DELETE /session/:sessionId/cookie` | WEB | ? | B (W3C): `deleteCookies`; Not audited |
+| `DELETE /session/:sessionId/cookie/:name` | WEB | ? | B (W3C): `deleteCookie`; Not audited |
+| `DELETE /session/:sessionId/deviceposture` | DEVICE | ? | B (spec extensions): `clearDevicePosture`; Not audited |
+| `DELETE /session/:sessionId/pressuresource/:pressureSourceType` | DEVICE | ? | B (spec extensions): `deleteVirtualPressureSource`; Not audited |
+| `DELETE /session/:sessionId/sensor/:sensorType` | DEVICE | ? | B (spec extensions): `deleteVirtualSensor`; Not audited |
+| `DELETE /session/:sessionId/webauthn/authenticator/:authenticatorId` | WEB | ? | B (spec extensions): `removeVirtualAuthenticator`; Not audited |
+| `DELETE /session/:sessionId/webauthn/authenticator/:authenticatorId/credentials` | WEB | ? | B (spec extensions): `removeAllAuthCredentials`; Not audited |
+| `DELETE /session/:sessionId/webauthn/authenticator/:authenticatorId/credentials/:credentialId` | WEB | ? | B (spec extensions): `removeAuthCredential`; Not audited |
+| `DELETE /session/:sessionId/window` | WEB | ? | B (W3C): `closeWindow`; Not audited |
+| `GET /appium/sessions` | SESSION | ? | B (Appium): `getAppiumSessions`; Not audited |
+| `GET /session/:sessionId/alert/text` | DEVICE | ? | B (W3C): `getAlertText`; Not audited |
+| `GET /session/:sessionId/appium/capabilities` | SESSION | ? | B (Appium): `getAppiumSessionCapabilities`; Not audited |
+| `GET /session/:sessionId/appium/commands` | SESSION | ? | B (Appium): `listCommands`; Not audited |
+| `GET /session/:sessionId/appium/context` | WEB | ? | B (Appium): `getCurrentContext`; Not audited |
+| `GET /session/:sessionId/appium/contexts` | WEB | ? | B (Appium): `getContexts`; Not audited |
+| `GET /session/:sessionId/appium/device/is_keyboard_shown` | DEVICE | ? | B (Appium device): `isKeyboardShown`; Not audited |
+| `GET /session/:sessionId/appium/device/orientation` | DEVICE | ? | B (Appium device): `getOrientation`; Not audited |
+| `GET /session/:sessionId/appium/device/rotation` | DEVICE | ? | B (Appium device): `getRotation`; Not audited |
+| `GET /session/:sessionId/appium/device/system_time` | DEVICE | ? | B (Appium device): `getDeviceTime`; Not audited |
+| `GET /session/:sessionId/appium/extensions` | SESSION | ? | B (Appium): `listExtensions`; Not audited |
+| `GET /session/:sessionId/appium/settings` | SESSION | ? | B (Appium): `getSettings`; Not audited |
+| `GET /session/:sessionId/context` | WEB | L | B (MJSONWP): `getCurrentContext`; X: `getCurrentContext`; native and attached Safari context; [baseline](COMPATIBILITY.md), [context e2e](tests/e2e/native-context.mjs#L16-L24), [inspector e2e](tests/e2e/web-inspector.mjs#L120-L124) |
+| `GET /session/:sessionId/contexts` | WEB | L | B (MJSONWP): `getContexts`; X: `getContexts`; native and discovered Safari contexts; [baseline](COMPATIBILITY.md), [context e2e](tests/e2e/native-context.mjs#L16-L24), [inspector e2e](tests/e2e/web-inspector.mjs#L120-L124) |
+| `GET /session/:sessionId/cookie` | WEB | ? | B (W3C): `getCookies`; Not audited |
+| `GET /session/:sessionId/cookie/:name` | WEB | ? | B (W3C): `getCookie`; Not audited |
+| `GET /session/:sessionId/element/:elementId/attribute/:name` | AX | L | B (W3C): `getAttribute`; native `value` only; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `GET /session/:sessionId/element/:elementId/computedlabel` | AX | ? | B (W3C): `getComputedLabel`; Not audited |
+| `GET /session/:sessionId/element/:elementId/computedrole` | AX | ? | B (W3C): `getComputedRole`; Not audited |
+| `GET /session/:sessionId/element/:elementId/css/:propertyName` | AX | ? | B (W3C): `getCssProperty`; Not audited |
+| `GET /session/:sessionId/element/:elementId/displayed` | AX | L | B (W3C): `elementDisplayed`; native alert button; frame intersection approximation; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `GET /session/:sessionId/element/:elementId/enabled` | AX | ? | B (W3C): `elementEnabled`; Not audited |
+| `GET /session/:sessionId/element/:elementId/location` | AX | ? | X: `getLocation`; D: `getLocation`; Not audited |
+| `GET /session/:sessionId/element/:elementId/location_in_view` | AX | ? | X: `getLocationInView`; D: `getLocationInView`; Not audited |
+| `GET /session/:sessionId/element/:elementId/name` | AX | ? | B (W3C): `getName`; Not audited |
+| `GET /session/:sessionId/element/:elementId/property/:name` | AX | ? | B (W3C): `getProperty`; Not audited |
+| `GET /session/:sessionId/element/:elementId/rect` | AX | L | B (W3C): `getElementRect`; native text field frame; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `GET /session/:sessionId/element/:elementId/screenshot` | AX | ? | B (W3C): `getElementScreenshot`; Not audited |
+| `GET /session/:sessionId/element/:elementId/selected` | AX | ? | B (W3C): `elementSelected`; Not audited |
+| `GET /session/:sessionId/element/:elementId/shadow` | AX | ? | B (W3C): `elementShadowRoot`; Not audited |
+| `GET /session/:sessionId/element/:elementId/size` | AX | ? | X: `getSize`; D: `getSize`; Not audited |
+| `GET /session/:sessionId/element/:elementId/text` | AX | L | B (W3C): `getText`; native button text; attached Safari innerText; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `GET /session/:sessionId/element/active` | AX | ? | B (W3C): `active`; Not audited |
+| `GET /session/:sessionId/fedcm/accountlist` | WEB | ? | B (spec extensions): `fedCMGetAccounts`; Not audited |
+| `GET /session/:sessionId/fedcm/getdialogtype` | WEB | ? | B (spec extensions): `fedCMGetDialogType`; Not audited |
+| `GET /session/:sessionId/fedcm/gettitle` | WEB | ? | B (spec extensions): `fedCMGetTitle`; Not audited |
+| `GET /session/:sessionId/location` | DEVICE | ? | X: `getGeoLocation`; D: `getGeoLocation`; Not audited |
+| `GET /session/:sessionId/log/types` | OBS | ? | X: `getLogTypes`; Not audited |
+| `GET /session/:sessionId/orientation` | DEVICE | ? | B (JSONWP): `getOrientation`; Not audited |
+| `GET /session/:sessionId/privacy` | DEVICE | ? | B (spec extensions): `getGlobalPrivacyControl`; Not audited |
+| `GET /session/:sessionId/rotation` | DEVICE | ? | B (MJSONWP): `getRotation`; X: `getRotation`; Not audited |
+| `GET /session/:sessionId/screenshot` | OBS | L | B (W3C): `getScreenshot`; PNG signature; [session e2e](tests/e2e/session-isolation.mjs#L45-L46); [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `GET /session/:sessionId/se/log/types` | OBS | ? | B (spec extensions): `getLogTypes`; Not audited |
+| `GET /session/:sessionId/sensor/:sensorType` | DEVICE | ? | B (spec extensions): `getVirtualSensorInfo`; Not audited |
+| `GET /session/:sessionId/source` | AX, WEB | L | B (W3C): `getPageSource`; attached Safari page HTML only; native rejected; [baseline](COMPATIBILITY.md), [inspector e2e](tests/e2e/web-inspector.mjs#L102-L135) |
+| `GET /session/:sessionId/timeouts` | SESSION | ? | B (W3C): `getTimeouts`; Not audited |
+| `GET /session/:sessionId/title` | WEB | ? | B (W3C): `title`; Not audited |
+| `GET /session/:sessionId/url` | WEB | L | B (W3C): `getUrl`; Safari URL with search query; [baseline](COMPATIBILITY.md), [Safari e2e](tests/e2e/safari-search.mjs#L16-L48) |
+| `GET /session/:sessionId/webauthn/authenticator/:authenticatorId/credentials` | WEB | ? | B (spec extensions): `getAuthCredential`; Not audited |
+| `GET /session/:sessionId/window` | WEB | ? | B (W3C): `getWindowHandle`; Not audited |
+| `GET /session/:sessionId/window/:windowhandle/size` | WEB | ? | X: `getWindowSize`; D: `getWindowSize`; Not audited |
+| `GET /session/:sessionId/window/handles` | WEB | ? | B (W3C): `getWindowHandles`; Not audited |
+| `GET /session/:sessionId/window/rect` | WEB | ? | B (W3C): `getWindowRect`; Not audited |
+| `GET /status` | SESSION | ? | B (W3C): `getStatus`; Not audited |
+| `POST /session` | SESSION | L | B (W3C): `createSession`; successful iOS session; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
+| `POST /session/:sessionId/:vendor/cdp/execute` | WEB | ? | B (spec extensions): `executeCdp`; Not audited |
+| `POST /session/:sessionId/actions` | INPUT | L | B (W3C): `performActions`; single viewport tap and paired keys; limited sequences only; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L56-L115) |
+| `POST /session/:sessionId/alert/accept` | DEVICE | ? | B (W3C): `postAcceptAlert`; Not audited |
+| `POST /session/:sessionId/alert/dismiss` | DEVICE | ? | B (W3C): `postDismissAlert`; Not audited |
+| `POST /session/:sessionId/alert/text` | DEVICE | ? | B (W3C): `setAlertText`; Not audited |
+| `POST /session/:sessionId/appium/app/background` | APP | ? | X: `background`; D: `background`; Not audited |
+| `POST /session/:sessionId/appium/app/strings` | APP | ? | X: `getStrings`; D: `getStrings`; Not audited |
+| `POST /session/:sessionId/appium/context` | WEB | ? | B (Appium): `setContext`; Not audited |
+| `POST /session/:sessionId/appium/device/activate_app` | APP | L | B (Appium device): `activateApp`; installed UIKitCatalog launch; [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
+| `POST /session/:sessionId/appium/device/app_installed` | APP | L | B (Appium device): `isAppInstalled`; installed and absent bundle; [catalog e2e](tests/e2e/uikit-catalog.mjs#L39-L41); [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
+| `POST /session/:sessionId/appium/device/app_state` | APP | L | B (Appium device): `queryAppState`; X: `queryAppState`; D: `queryAppState`; foreground and stopped app; [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
+| `POST /session/:sessionId/appium/device/get_clipboard` | DEVICE | ? | X: `getClipboard`; D: `getClipboard`; Not audited |
+| `POST /session/:sessionId/appium/device/hide_keyboard` | DEVICE | ? | B (Appium device): `hideKeyboard`; X: `hideKeyboard`; Not audited |
+| `POST /session/:sessionId/appium/device/install_app` | DEVICE | ? | B (Appium device): `installApp`; Not audited |
+| `POST /session/:sessionId/appium/device/is_locked` | DEVICE | ? | X: `isLocked`; D: `isLocked`; Not audited |
+| `POST /session/:sessionId/appium/device/lock` | DEVICE | ? | X: `lock`; D: `lock`; Not audited |
+| `POST /session/:sessionId/appium/device/orientation` | DEVICE | ? | B (Appium device): `setOrientation`; Not audited |
+| `POST /session/:sessionId/appium/device/pull_file` | DEVICE | ? | B (Appium device): `pullFile`; Not audited |
+| `POST /session/:sessionId/appium/device/pull_folder` | DEVICE | ? | B (Appium device): `pullFolder`; Not audited |
+| `POST /session/:sessionId/appium/device/push_file` | DEVICE | ? | B (Appium device): `pushFile`; Not audited |
+| `POST /session/:sessionId/appium/device/remove_app` | DEVICE | ? | B (Appium device): `removeApp`; Not audited |
+| `POST /session/:sessionId/appium/device/rotation` | DEVICE | ? | B (Appium device): `setRotation`; Not audited |
+| `POST /session/:sessionId/appium/device/set_clipboard` | DEVICE | ? | X: `setClipboard`; D: `setClipboard`; Not audited |
+| `POST /session/:sessionId/appium/device/shake` | DEVICE | ? | X: `mobileShake`; D: `mobileShake`; Not audited |
+| `POST /session/:sessionId/appium/device/system_time` | DEVICE | ? | B (Appium device): `getDeviceTime`; Not audited |
+| `POST /session/:sessionId/appium/device/terminate_app` | APP | L | B (Appium device): `terminateApp`; running and stopped app; [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
+| `POST /session/:sessionId/appium/device/unlock` | DEVICE | ? | X: `unlock`; D: `unlock`; Not audited |
+| `POST /session/:sessionId/appium/element/:elementId/value` | AX | ? | X: `setValueImmediate`; D: `setValueImmediate`; Not audited |
+| `POST /session/:sessionId/appium/events` | OBS | ? | B (Appium): `getLogEvents`; Not audited |
+| `POST /session/:sessionId/appium/log_event` | OBS | ? | B (Appium): `logCustomEvent`; Not audited |
+| `POST /session/:sessionId/appium/settings` | SESSION | ? | B (Appium): `updateSettings`; Not audited |
+| `POST /session/:sessionId/appium/simulator/toggle_touch_id_enrollment` | DEVICE | ? | X: `toggleEnrollTouchId`; D: `toggleEnrollTouchId`; Not audited |
+| `POST /session/:sessionId/appium/simulator/touch_id` | DEVICE | ? | X: `touchId`; D: `touchId`; Not audited |
+| `POST /session/:sessionId/appium/start_recording_screen` | OBS | ? | X: `startRecordingScreen`; D: `startRecordingScreen`; Not audited |
+| `POST /session/:sessionId/appium/stop_recording_screen` | OBS | ? | X: `stopRecordingScreen`; D: `stopRecordingScreen`; Not audited |
+| `POST /session/:sessionId/back` | WEB | ? | B (W3C): `back`; Not audited |
+| `POST /session/:sessionId/context` | WEB | L | B (MJSONWP): `setContext`; X: `setContext`; native and attached Safari context switch; [baseline](COMPATIBILITY.md), [context e2e](tests/e2e/native-context.mjs#L16-L24), [inspector e2e](tests/e2e/web-inspector.mjs#L120-L124) |
+| `POST /session/:sessionId/cookie` | WEB | ? | B (W3C): `setCookie`; Not audited |
+| `POST /session/:sessionId/custom-handlers/set-mode` | SESSION | ? | B (spec extensions): `setRPHRegistrationMode`; Not audited |
+| `POST /session/:sessionId/deviceposture` | DEVICE | ? | B (spec extensions): `setDevicePosture`; Not audited |
+| `POST /session/:sessionId/element` | AX | L | B (W3C): `findElement`; native lookup; attached Safari CSS; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L27-L79), [inspector e2e](tests/e2e/web-inspector.mjs#L125-L135) |
+| `POST /session/:sessionId/element/:elementId/clear` | AX | L | B (W3C): `clear`; native alert text field; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `POST /session/:sessionId/element/:elementId/click` | AX | L | B (W3C): `click`; native UIKitCatalog button; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `POST /session/:sessionId/element/:elementId/element` | AX | U | B (W3C): `findElementFromElement`; [scoped-search rejection](src/index.ts#L220-L245), [base dispatch](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/basedriver/commands/find.ts) |
+| `POST /session/:sessionId/element/:elementId/elements` | AX | U | B (W3C): `findElementsFromElement`; [scoped-search rejection](src/index.ts#L220-L245), [base dispatch](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/basedriver/commands/find.ts) |
+| `POST /session/:sessionId/element/:elementId/submit` | AX | ? | X: `submit`; D: `submit`; Not audited |
+| `POST /session/:sessionId/element/:elementId/value` | AX | L | B (W3C): `setValue`; native alert text field; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `POST /session/:sessionId/elements` | AX | L | B (W3C): `findElements`; native class list; attached Safari CSS list; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L27-L79), [inspector e2e](tests/e2e/web-inspector.mjs#L125-L135) |
+| `POST /session/:sessionId/execute/async` | WEB | ? | B (W3C): `executeAsync`; Not audited |
+| `POST /session/:sessionId/execute/sync` | SESSION | ? | B (W3C): `execute`; Not audited |
+| `POST /session/:sessionId/fedcm/canceldialog` | WEB | ? | B (spec extensions): `fedCMCancelDialog`; Not audited |
+| `POST /session/:sessionId/fedcm/clickdialogbutton` | WEB | ? | B (spec extensions): `fedCMClickDialogButton`; Not audited |
+| `POST /session/:sessionId/fedcm/resetcooldown` | WEB | ? | B (spec extensions): `fedCMResetCooldown`; Not audited |
+| `POST /session/:sessionId/fedcm/selectaccount` | WEB | ? | B (spec extensions): `fedCMSelectAccount`; Not audited |
+| `POST /session/:sessionId/fedcm/setdelayenabled` | WEB | ? | B (spec extensions): `fedCMSetDelayEnabled`; Not audited |
+| `POST /session/:sessionId/forward` | WEB | ? | B (W3C): `forward`; Not audited |
+| `POST /session/:sessionId/frame` | WEB | ? | B (W3C): `setFrame`; Not audited |
+| `POST /session/:sessionId/frame/parent` | WEB | ? | B (W3C): `switchToParentFrame`; Not audited |
+| `POST /session/:sessionId/keys` | INPUT | ? | X: `keys`; D: `keys`; Not audited |
+| `POST /session/:sessionId/location` | DEVICE | ? | X: `setGeoLocation`; D: `setGeoLocation`; Not audited |
+| `POST /session/:sessionId/log` | OBS | ? | X: `getLog`; Not audited |
+| `POST /session/:sessionId/orientation` | DEVICE | ? | B (JSONWP): `setOrientation`; Not audited |
+| `POST /session/:sessionId/permissions` | DEVICE | ? | B (spec extensions): `setPermissions`; Not audited |
+| `POST /session/:sessionId/pressuresource` | DEVICE | ? | B (spec extensions): `createVirtualPressureSource`; Not audited |
+| `POST /session/:sessionId/pressuresource/:pressureSourceType` | DEVICE | ? | B (spec extensions): `updateVirtualPressureSource`; Not audited |
+| `POST /session/:sessionId/print` | WEB | ? | B (W3C): `printPage`; Not audited |
+| `POST /session/:sessionId/privacy` | DEVICE | ? | B (spec extensions): `setGlobalPrivacyControl`; Not audited |
+| `POST /session/:sessionId/refresh` | WEB | ? | B (W3C): `refresh`; Not audited |
+| `POST /session/:sessionId/reporting/generate_test_report` | OBS | ? | B (spec extensions): `generateTestReport`; Not audited |
+| `POST /session/:sessionId/rotation` | DEVICE | ? | B (MJSONWP): `setRotation`; X: `setRotation`; Not audited |
+| `POST /session/:sessionId/se/log` | OBS | ? | B (spec extensions): `getLog`; Not audited |
+| `POST /session/:sessionId/secure-payment-confirmation/set-mode` | WEB | ? | B (spec extensions): `setSPCTransactionMode`; Not audited |
+| `POST /session/:sessionId/sensor` | DEVICE | ? | B (spec extensions): `createVirtualSensor`; Not audited |
+| `POST /session/:sessionId/sensor/:sensorType` | DEVICE | ? | B (spec extensions): `updateVirtualSensorReading`; Not audited |
+| `POST /session/:sessionId/shadow/:shadowId/element` | AX | ? | B (W3C): `findElementFromShadowRoot`; Not audited |
+| `POST /session/:sessionId/shadow/:shadowId/elements` | AX | ? | B (W3C): `findElementsFromShadowRoot`; Not audited |
+| `POST /session/:sessionId/storageaccess` | WEB | ? | B (spec extensions): `setStorageAccess`; Not audited |
+| `POST /session/:sessionId/timeouts` | SESSION | ? | B (W3C): `timeouts`; Not audited |
+| `POST /session/:sessionId/url` | WEB | L | B (W3C): `setUrl`; Safari HTTP(S) URL; [baseline](COMPATIBILITY.md), [Safari e2e](tests/e2e/safari-search.mjs#L16-L48) |
+| `POST /session/:sessionId/webauthn/authenticator` | WEB | ? | B (spec extensions): `addVirtualAuthenticator`; Not audited |
+| `POST /session/:sessionId/webauthn/authenticator/:authenticatorId/credential` | WEB | ? | B (spec extensions): `addAuthCredential`; Not audited |
+| `POST /session/:sessionId/webauthn/authenticator/:authenticatorId/uv` | WEB | ? | B (spec extensions): `setUserAuthVerified`; Not audited |
+| `POST /session/:sessionId/window` | WEB | ? | B (W3C): `setWindow`; Not audited |
+| `POST /session/:sessionId/window/fullscreen` | WEB | ? | B (W3C): `fullScreenWindow`; Not audited |
+| `POST /session/:sessionId/window/maximize` | WEB | ? | B (W3C): `maximizeWindow`; Not audited |
+| `POST /session/:sessionId/window/minimize` | WEB | ? | B (W3C): `minimizeWindow`; Not audited |
+| `POST /session/:sessionId/window/new` | WEB | ? | B (W3C): `createNewWindow`; Not audited |
+| `POST /session/:sessionId/window/rect` | WEB | ? | B (W3C): `setWindowRect`; Not audited |
 
 ## XCUITest execute methods
 
 Each static `executeMethodMap` key, with handler from [source](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/lib/execute-method-map.ts). The [execute documentation](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/execute-methods.md) is a cross-check; map entries are not HTTP endpoints and require execute dispatch. Even where a similarly named HTTP lifecycle operation is live, its `mobile:` counterpart is not thereby supported. All are unassessed individually.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `mobile: activateApp` | ? | `mobileActivateApp`; not audited |
-| `mobile: activeAppInfo` | ? | `mobileGetActiveAppInfo`; not audited |
-| `mobile: alert` | ? | `mobileHandleAlert`; not audited |
-| `mobile: backgroundApp` | ? | `background`; not audited |
-| `mobile: batteryInfo` | ? | `mobileGetBatteryInfo`; not audited |
-| `mobile: calibrateWebToRealCoordinatesTranslation` | ? | `mobileCalibrateWebToRealCoordinatesTranslation`; not audited |
-| `mobile: clearApp` | ? | `mobileClearApp`; not audited |
-| `mobile: clearKeychains` | ? | `mobileClearKeychains`; not audited |
-| `mobile: configureLocalization` | ? | `mobileConfigureLocalization`; not audited |
-| `mobile: contentSize` | ? | `mobileGetContentSize`; not audited |
-| `mobile: deepLink` | ? | `mobileDeepLink`; not audited |
-| `mobile: deleteFile` | ? | `mobileDeleteFile`; not audited |
-| `mobile: deleteFolder` | ? | `mobileDeleteFolder`; not audited |
-| `mobile: deviceInfo` | ? | `mobileGetDeviceInfo`; not audited |
-| `mobile: deviceScreenInfo` | ? | `getScreenInfo`; not audited |
-| `mobile: disableConditionInducer` | ? | `disableConditionInducer`; not audited |
-| `mobile: disableVoiceOver` | ? | `mobileDisableVoiceOver`; not audited |
-| `mobile: doubleTap` | ? | `mobileDoubleTap`; not audited |
-| `mobile: dragFromToForDuration` | ? | `mobileDragFromToForDuration`; not audited |
-| `mobile: dragFromToWithVelocity` | ? | `mobileDragFromToWithVelocity`; not audited |
-| `mobile: enableConditionInducer` | ? | `enableConditionInducer`; not audited |
-| `mobile: enableVoiceOver` | ? | `mobileEnableVoiceOver`; not audited |
-| `mobile: enrollBiometric` | ? | `mobileEnrollBiometric`; not audited |
-| `mobile: expectNotification` | ? | `mobileExpectNotification`; not audited |
-| `mobile: forcePress` | ? | `mobileForcePress`; not audited |
-| `mobile: getAppStrings` | ? | `getStrings`; not audited |
-| `mobile: getAppearance` | ? | `mobileGetAppearance`; not audited |
-| `mobile: getClipboard` | ? | `getClipboard`; not audited |
-| `mobile: getContexts` | ? | `mobileGetContexts`; not audited |
-| `mobile: getDeviceTime` | ? | `mobileGetDeviceTime`; not audited |
-| `mobile: getIncreaseContrast` | ? | `mobileGetIncreaseContrast`; not audited |
-| `mobile: getMediaStreamCapabilities` | ? | `mobileGetMediaStreamCapabilities`; not audited |
-| `mobile: getPasteboard` | ? | `mobileGetPasteboard`; not audited |
-| `mobile: getPermission` | ? | `mobileGetPermission`; not audited |
-| `mobile: getPressableButtons` | ? | `mobileGetPressableButtons`; not audited |
-| `mobile: getSimulatedHingeAngle` | ? | `mobileGetSimulatedHingeAngle`; not audited |
-| `mobile: getSimulatedLocation` | ? | `mobileGetSimulatedLocation`; not audited |
-| `mobile: getXCTestScreenRecordingInfo` | ? | `mobileGetXctestScreenRecordingInfo`; not audited |
-| `mobile: hideKeyboard` | ? | `mobileHideKeyboard`; not audited |
-| `mobile: installApp` | ? | `mobileInstallApp`; not audited |
-| `mobile: installCertificate` | ? | `mobileInstallCertificate`; not audited |
-| `mobile: installXCTestBundle` | ? | `mobileInstallXCTestBundle`; not audited |
-| `mobile: isAppInstalled` | ? | `mobileIsAppInstalled`; not audited |
-| `mobile: isBiometricEnrolled` | ? | `mobileIsBiometricEnrolled`; not audited |
-| `mobile: isKeyboardShown` | ? | `isKeyboardShown`; not audited |
-| `mobile: isLocked` | ? | `isLocked`; not audited |
-| `mobile: isVoiceOverEnabled` | ? | `mobileIsVoiceOverEnabled`; not audited |
-| `mobile: keys` | ? | `mobileKeys`; not audited |
-| `mobile: killApp` | ? | `mobileKillApp`; not audited |
-| `mobile: launchApp` | ? | `mobileLaunchApp`; not audited |
-| `mobile: listApps` | ? | `mobileListApps`; not audited |
-| `mobile: listCertificates` | ? | `mobileListCertificates`; not audited |
-| `mobile: listConditionInducers` | ? | `listConditionInducers`; not audited |
-| `mobile: listDisplays` | ? | `mobileListDisplays`; not audited |
-| `mobile: listXCTestBundles` | ? | `mobileListXCTestBundles`; not audited |
-| `mobile: lock` | ? | `lock`; not audited |
-| `mobile: performAccessibilityAudit` | ? | `mobilePerformAccessibilityAudit`; not audited |
-| `mobile: performHandGesture` | ? | `mobilePerformHandGesture`; not audited |
-| `mobile: performIndigoHidEvent` | ? | `mobilePerformIndigoHidEvent`; not audited |
-| `mobile: performIoHidEvent` | ? | `mobilePerformIoHidEvent`; not audited |
-| `mobile: pinch` | ? | `mobilePinch`; not audited |
-| `mobile: pressButton` | ? | `mobilePressButton`; not audited |
-| `mobile: pullFile` | ? | `mobilePullFile`; not audited |
-| `mobile: pullFolder` | ? | `mobilePullFolder`; not audited |
-| `mobile: pushFile` | ? | `mobilePushFile`; not audited |
-| `mobile: pushNotification` | ? | `mobilePushNotification`; not audited |
-| `mobile: queryAppState` | ? | `mobileQueryAppState`; not audited |
-| `mobile: removeApp` | ? | `mobileRemoveApp`; not audited |
-| `mobile: removeCertificate` | ? | `mobileRemoveCertificate`; not audited |
-| `mobile: resetLocationService` | ? | `mobileResetLocationService`; not audited |
-| `mobile: resetPermission` | ? | `mobileResetPermission`; not audited |
-| `mobile: resetSimulatedLocation` | ? | `mobileResetSimulatedLocation`; not audited |
-| `mobile: rotateDigitalCrown` | ? | `mobileRotateDigitalCrown`; not audited |
-| `mobile: rotateElement` | ? | `mobileRotateElement`; not audited |
-| `mobile: runXCTest` | ? | `mobileRunXCTest`; not audited |
-| `mobile: scroll` | ? | `mobileScroll`; not audited |
-| `mobile: scrollToElement` | ? | `mobileScrollToElement`; not audited |
-| `mobile: selectPickerWheelValue` | ? | `mobileSelectPickerWheelValue`; not audited |
-| `mobile: sendBiometricMatch` | ? | `mobileSendBiometricMatch`; not audited |
-| `mobile: sendMemoryWarning` | ? | `mobileSendMemoryWarning`; not audited |
-| `mobile: setAppearance` | ? | `mobileSetAppearance`; not audited |
-| `mobile: setClipboard` | ? | `setClipboard`; not audited |
-| `mobile: setContentSize` | ? | `mobileSetContentSize`; not audited |
-| `mobile: setIncreaseContrast` | ? | `mobileSetIncreaseContrast`; not audited |
-| `mobile: setPasteboard` | ? | `mobileSetPasteboard`; not audited |
-| `mobile: setPermission` | ? | `mobileSetPermissions`; not audited |
-| `mobile: setSimulatedHingeAngle` | ? | `mobileSetSimulatedHingeAngle`; not audited |
-| `mobile: setSimulatedLocation` | ? | `mobileSetSimulatedLocation`; not audited |
-| `mobile: shake` | ? | `mobileShake`; not audited |
-| `mobile: simctl` | ? | `mobileSimctl`; not audited |
-| `mobile: siriCommand` | ? | `mobileSiriCommand`; not audited |
-| `mobile: source` | ? | `mobileGetSource`; not audited |
-| `mobile: startAudioRecording` | ? | `startAudioRecording`; not audited |
-| `mobile: startAutomationSession` | ? | `mobileStartAutomationSession`; not audited |
-| `mobile: startLogsBroadcast` | ? | `mobileStartLogsBroadcast`; not audited |
-| `mobile: startMediaStream` | ? | `mobileStartMediaStream`; not audited |
-| `mobile: startNetworkMonitor` | ? | `mobileStartNetworkMonitor`; not audited |
-| `mobile: startPerfRecord` | ? | `mobileStartPerfRecord`; not audited |
-| `mobile: startScreenRecording` | ? | `mobileStartScreenRecording`; not audited |
-| `mobile: startSystemMonitor` | ? | `mobileStartSystemMonitor`; not audited |
-| `mobile: startXCTestScreenRecording` | ? | `mobileStartXctestScreenRecording`; not audited |
-| `mobile: stopAudioRecording` | ? | `stopAudioRecording`; not audited |
-| `mobile: stopAutomationSession` | ? | `mobileStopAutomationSession`; not audited |
-| `mobile: stopLogsBroadcast` | ? | `mobileStopLogsBroadcast`; not audited |
-| `mobile: stopMediaStream` | ? | `mobileStopMediaStream`; not audited |
-| `mobile: stopNetworkMonitor` | ? | `mobileStopNetworkMonitor`; not audited |
-| `mobile: stopPerfRecord` | ? | `mobileStopPerfRecord`; not audited |
-| `mobile: stopScreenRecording` | ? | `mobileStopScreenRecording`; not audited |
-| `mobile: stopSystemMonitor` | ? | `mobileStopSystemMonitor`; not audited |
-| `mobile: stopXCTestScreenRecording` | ? | `mobileStopXctestScreenRecording`; not audited |
-| `mobile: swipe` | ? | `mobileSwipe`; not audited |
-| `mobile: tap` | ? | `mobileTap`; not audited |
-| `mobile: tapWithNumberOfTaps` | ? | `mobileTapWithNumberOfTaps`; not audited |
-| `mobile: terminateApp` | ? | `mobileTerminateApp`; not audited |
-| `mobile: touchAndHold` | ? | `mobileTouchAndHold`; not audited |
-| `mobile: twoFingerTap` | ? | `mobileTwoFingerTap`; not audited |
-| `mobile: unlock` | ? | `unlock`; not audited |
-| `mobile: updateSafariPreferences` | ? | `mobileUpdateSafariPreferences`; not audited |
-| `mobile: viewportRect` | ? | `getViewportRect`; not audited |
-| `mobile: viewportScreenshot` | ? | `getViewportScreenshot`; not audited |
-| `mobile: voiceOverCurrentSpeech` | ? | `mobileVoiceOverCurrentSpeech`; not audited |
-| `mobile: voiceOverMove` | ? | `mobileVoiceOverMove`; not audited |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `mobile: activateApp` | APP | ? | `mobileActivateApp`; not audited |
+| `mobile: activeAppInfo` | APP | ? | `mobileGetActiveAppInfo`; not audited |
+| `mobile: alert` | DEVICE | ? | `mobileHandleAlert`; not audited |
+| `mobile: backgroundApp` | APP | ? | `background`; not audited |
+| `mobile: batteryInfo` | DEVICE | ? | `mobileGetBatteryInfo`; not audited |
+| `mobile: calibrateWebToRealCoordinatesTranslation` | WEB | ? | `mobileCalibrateWebToRealCoordinatesTranslation`; not audited |
+| `mobile: clearApp` | APP | ? | `mobileClearApp`; not audited |
+| `mobile: clearKeychains` | HOST | ? | `mobileClearKeychains`; not audited |
+| `mobile: configureLocalization` | DEVICE | ? | `mobileConfigureLocalization`; not audited |
+| `mobile: contentSize` | DEVICE | ? | `mobileGetContentSize`; not audited |
+| `mobile: deepLink` | APP, WEB | ? | `mobileDeepLink`; not audited |
+| `mobile: deleteFile` | APP | ? | `mobileDeleteFile`; not audited |
+| `mobile: deleteFolder` | APP | ? | `mobileDeleteFolder`; not audited |
+| `mobile: deviceInfo` | DEVICE | ? | `mobileGetDeviceInfo`; not audited |
+| `mobile: deviceScreenInfo` | DEVICE | ? | `getScreenInfo`; not audited |
+| `mobile: disableConditionInducer` | DEVICE | ? | `disableConditionInducer`; not audited |
+| `mobile: disableVoiceOver` | DEVICE | ? | `mobileDisableVoiceOver`; not audited |
+| `mobile: doubleTap` | INPUT | ? | `mobileDoubleTap`; not audited |
+| `mobile: dragFromToForDuration` | INPUT | ? | `mobileDragFromToForDuration`; not audited |
+| `mobile: dragFromToWithVelocity` | INPUT | ? | `mobileDragFromToWithVelocity`; not audited |
+| `mobile: enableConditionInducer` | DEVICE | ? | `enableConditionInducer`; not audited |
+| `mobile: enableVoiceOver` | DEVICE | ? | `mobileEnableVoiceOver`; not audited |
+| `mobile: enrollBiometric` | DEVICE | ? | `mobileEnrollBiometric`; not audited |
+| `mobile: expectNotification` | DEVICE | ? | `mobileExpectNotification`; not audited |
+| `mobile: forcePress` | INPUT | ? | `mobileForcePress`; not audited |
+| `mobile: getAppStrings` | APP | ? | `getStrings`; not audited |
+| `mobile: getAppearance` | APP | ? | `mobileGetAppearance`; not audited |
+| `mobile: getClipboard` | DEVICE | ? | `getClipboard`; not audited |
+| `mobile: getContexts` | WEB | ? | `mobileGetContexts`; not audited |
+| `mobile: getDeviceTime` | DEVICE | ? | `mobileGetDeviceTime`; not audited |
+| `mobile: getIncreaseContrast` | DEVICE | ? | `mobileGetIncreaseContrast`; not audited |
+| `mobile: getMediaStreamCapabilities` | OBS | ? | `mobileGetMediaStreamCapabilities`; not audited |
+| `mobile: getPasteboard` | DEVICE | ? | `mobileGetPasteboard`; not audited |
+| `mobile: getPermission` | DEVICE | ? | `mobileGetPermission`; not audited |
+| `mobile: getPressableButtons` | DEVICE | ? | `mobileGetPressableButtons`; not audited |
+| `mobile: getSimulatedHingeAngle` | DEVICE | ? | `mobileGetSimulatedHingeAngle`; not audited |
+| `mobile: getSimulatedLocation` | DEVICE | ? | `mobileGetSimulatedLocation`; not audited |
+| `mobile: getXCTestScreenRecordingInfo` | HOST | ? | `mobileGetXctestScreenRecordingInfo`; not audited |
+| `mobile: hideKeyboard` | INPUT | ? | `mobileHideKeyboard`; not audited |
+| `mobile: installApp` | APP | ? | `mobileInstallApp`; not audited |
+| `mobile: installCertificate` | HOST | ? | `mobileInstallCertificate`; not audited |
+| `mobile: installXCTestBundle` | HOST | ? | `mobileInstallXCTestBundle`; not audited |
+| `mobile: isAppInstalled` | APP | ? | `mobileIsAppInstalled`; not audited |
+| `mobile: isBiometricEnrolled` | DEVICE | ? | `mobileIsBiometricEnrolled`; not audited |
+| `mobile: isKeyboardShown` | INPUT | ? | `isKeyboardShown`; not audited |
+| `mobile: isLocked` | DEVICE | ? | `isLocked`; not audited |
+| `mobile: isVoiceOverEnabled` | DEVICE | ? | `mobileIsVoiceOverEnabled`; not audited |
+| `mobile: keys` | INPUT | ? | `mobileKeys`; not audited |
+| `mobile: killApp` | APP | ? | `mobileKillApp`; not audited |
+| `mobile: launchApp` | APP | ? | `mobileLaunchApp`; not audited |
+| `mobile: listApps` | APP | ? | `mobileListApps`; not audited |
+| `mobile: listCertificates` | HOST | ? | `mobileListCertificates`; not audited |
+| `mobile: listConditionInducers` | DEVICE | ? | `listConditionInducers`; not audited |
+| `mobile: listDisplays` | DEVICE | ? | `mobileListDisplays`; not audited |
+| `mobile: listXCTestBundles` | HOST | ? | `mobileListXCTestBundles`; not audited |
+| `mobile: lock` | DEVICE | ? | `lock`; not audited |
+| `mobile: performAccessibilityAudit` | AX | ? | `mobilePerformAccessibilityAudit`; not audited |
+| `mobile: performHandGesture` | INPUT | ? | `mobilePerformHandGesture`; not audited |
+| `mobile: performIndigoHidEvent` | INPUT | ? | `mobilePerformIndigoHidEvent`; not audited |
+| `mobile: performIoHidEvent` | INPUT | ? | `mobilePerformIoHidEvent`; not audited |
+| `mobile: pinch` | INPUT | ? | `mobilePinch`; not audited |
+| `mobile: pressButton` | INPUT | ? | `mobilePressButton`; not audited |
+| `mobile: pullFile` | APP | ? | `mobilePullFile`; not audited |
+| `mobile: pullFolder` | APP | ? | `mobilePullFolder`; not audited |
+| `mobile: pushFile` | APP | ? | `mobilePushFile`; not audited |
+| `mobile: pushNotification` | DEVICE | ? | `mobilePushNotification`; not audited |
+| `mobile: queryAppState` | APP | ? | `mobileQueryAppState`; not audited |
+| `mobile: removeApp` | APP | ? | `mobileRemoveApp`; not audited |
+| `mobile: removeCertificate` | HOST | ? | `mobileRemoveCertificate`; not audited |
+| `mobile: resetLocationService` | DEVICE | ? | `mobileResetLocationService`; not audited |
+| `mobile: resetPermission` | DEVICE | ? | `mobileResetPermission`; not audited |
+| `mobile: resetSimulatedLocation` | DEVICE | ? | `mobileResetSimulatedLocation`; not audited |
+| `mobile: rotateDigitalCrown` | INPUT | ? | `mobileRotateDigitalCrown`; not audited |
+| `mobile: rotateElement` | AX | ? | `mobileRotateElement`; not audited |
+| `mobile: runXCTest` | HOST | ? | `mobileRunXCTest`; not audited |
+| `mobile: scroll` | INPUT | ? | `mobileScroll`; not audited |
+| `mobile: scrollToElement` | AX | ? | `mobileScrollToElement`; not audited |
+| `mobile: selectPickerWheelValue` | INPUT | ? | `mobileSelectPickerWheelValue`; not audited |
+| `mobile: sendBiometricMatch` | DEVICE | ? | `mobileSendBiometricMatch`; not audited |
+| `mobile: sendMemoryWarning` | DEVICE | ? | `mobileSendMemoryWarning`; not audited |
+| `mobile: setAppearance` | APP | ? | `mobileSetAppearance`; not audited |
+| `mobile: setClipboard` | DEVICE | ? | `setClipboard`; not audited |
+| `mobile: setContentSize` | DEVICE | ? | `mobileSetContentSize`; not audited |
+| `mobile: setIncreaseContrast` | DEVICE | ? | `mobileSetIncreaseContrast`; not audited |
+| `mobile: setPasteboard` | DEVICE | ? | `mobileSetPasteboard`; not audited |
+| `mobile: setPermission` | DEVICE | ? | `mobileSetPermissions`; not audited |
+| `mobile: setSimulatedHingeAngle` | DEVICE | ? | `mobileSetSimulatedHingeAngle`; not audited |
+| `mobile: setSimulatedLocation` | DEVICE | ? | `mobileSetSimulatedLocation`; not audited |
+| `mobile: shake` | INPUT | ? | `mobileShake`; not audited |
+| `mobile: simctl` | DEVICE | ? | `mobileSimctl`; not audited |
+| `mobile: siriCommand` | DEVICE | ? | `mobileSiriCommand`; not audited |
+| `mobile: source` | AX | ? | `mobileGetSource`; not audited |
+| `mobile: startAudioRecording` | OBS | ? | `startAudioRecording`; not audited |
+| `mobile: startAutomationSession` | HOST | ? | `mobileStartAutomationSession`; not audited |
+| `mobile: startLogsBroadcast` | OBS | ? | `mobileStartLogsBroadcast`; not audited |
+| `mobile: startMediaStream` | OBS | ? | `mobileStartMediaStream`; not audited |
+| `mobile: startNetworkMonitor` | OBS | ? | `mobileStartNetworkMonitor`; not audited |
+| `mobile: startPerfRecord` | OBS | ? | `mobileStartPerfRecord`; not audited |
+| `mobile: startScreenRecording` | OBS | ? | `mobileStartScreenRecording`; not audited |
+| `mobile: startSystemMonitor` | OBS | ? | `mobileStartSystemMonitor`; not audited |
+| `mobile: startXCTestScreenRecording` | HOST, OBS | ? | `mobileStartXctestScreenRecording`; not audited |
+| `mobile: stopAudioRecording` | OBS | ? | `stopAudioRecording`; not audited |
+| `mobile: stopAutomationSession` | HOST | ? | `mobileStopAutomationSession`; not audited |
+| `mobile: stopLogsBroadcast` | OBS | ? | `mobileStopLogsBroadcast`; not audited |
+| `mobile: stopMediaStream` | OBS | ? | `mobileStopMediaStream`; not audited |
+| `mobile: stopNetworkMonitor` | OBS | ? | `mobileStopNetworkMonitor`; not audited |
+| `mobile: stopPerfRecord` | OBS | ? | `mobileStopPerfRecord`; not audited |
+| `mobile: stopScreenRecording` | OBS | ? | `mobileStopScreenRecording`; not audited |
+| `mobile: stopSystemMonitor` | OBS | ? | `mobileStopSystemMonitor`; not audited |
+| `mobile: stopXCTestScreenRecording` | HOST, OBS | ? | `mobileStopXctestScreenRecording`; not audited |
+| `mobile: swipe` | INPUT | ? | `mobileSwipe`; not audited |
+| `mobile: tap` | INPUT | ? | `mobileTap`; not audited |
+| `mobile: tapWithNumberOfTaps` | INPUT | ? | `mobileTapWithNumberOfTaps`; not audited |
+| `mobile: terminateApp` | APP | ? | `mobileTerminateApp`; not audited |
+| `mobile: touchAndHold` | INPUT | ? | `mobileTouchAndHold`; not audited |
+| `mobile: twoFingerTap` | INPUT | ? | `mobileTwoFingerTap`; not audited |
+| `mobile: unlock` | DEVICE | ? | `unlock`; not audited |
+| `mobile: updateSafariPreferences` | WEB | ? | `mobileUpdateSafariPreferences`; not audited |
+| `mobile: viewportRect` | WEB | ? | `getViewportRect`; not audited |
+| `mobile: viewportScreenshot` | WEB, OBS | ? | `getViewportScreenshot`; not audited |
+| `mobile: voiceOverCurrentSpeech` | DEVICE | ? | `mobileVoiceOverCurrentSpeech`; not audited |
+| `mobile: voiceOverMove` | DEVICE | ? | `mobileVoiceOverMove`; not audited |
 
 Documentation headings without an exact map key: none. Map keys without an exact documentation heading: none. Documentation is not the authoritative dispatch map.
 
@@ -315,345 +321,345 @@ Documentation headings without an exact map key: none. Map keys without an exact
 
 Each first-column capability identifier in the pinned [XCUITest capabilities reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/capabilities.md). This is the documented XCUITest list, not an inventory of undocumented constraints. Acceptance does not imply semantics. Generic static capability sets and the target's own extensions are listed separately below.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `appium:absoluteWebLocations` | ? | Not individually audited |
-| `appium:additionalWebviewBundleIds` | ? | Not individually audited |
-| `appium:allowProvisioningDeviceRegistration` | ? | Not individually audited |
-| `appium:app` | U | specified value rejected; [source](src/index.ts#L101-L107), [session e2e](tests/e2e/session-isolation.mjs#L27-L35) |
-| `appium:appLaunchStateTimeoutSec` | ? | Not individually audited |
-| `appium:appPushTimeout` | ? | Not individually audited |
-| `appium:appTimeZone` | ? | Not individually audited |
-| `appium:autoAcceptAlerts` | ? | Not individually audited |
-| `appium:autoDismissAlerts` | ? | Not individually audited |
-| `appium:autoFillPasswords` | ? | Not individually audited |
-| `appium:autoLaunch` | ? | Not individually audited |
-| `appium:autoWebview` | ? | Not individually audited |
-| `appium:automationName` | L | Apm2xsm, not XCUITest; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
-| `appium:bundleId` | L | installed app launch only; [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
-| `appium:calendarFormat` | ? | Not individually audited |
-| `appium:clearSystemFiles` | ? | Not individually audited |
-| `appium:commandTimeouts` | ? | Not individually audited |
-| `appium:connectHardwareKeyboard` | ? | Not individually audited |
-| `appium:customSSLCert` | ? | Not individually audited |
-| `appium:derivedDataPath` | ? | Not individually audited |
-| `appium:deviceName` | L | running x86sim name, not XCUITest selection; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
-| `appium:disableAutomaticScreenshots` | ? | Not individually audited |
-| `appium:enableAsyncExecuteFromHttps` | ? | Not individually audited |
-| `appium:enablePerformanceLogging` | ? | Not individually audited |
-| `appium:enforceAppInstall` | ? | Not individually audited |
-| `appium:enforceFreshSimulatorCreation` | ? | Not individually audited |
-| `appium:forceAppLaunch` | ? | Not individually audited |
-| `appium:forceSimulatorSoftwareKeyboardPresence` | ? | Not individually audited |
-| `appium:fullContextList` | ? | Not individually audited |
-| `appium:fullReset` | U | true rejected; false/omitted does not implement reset; [source](src/index.ts#L101-L107), [baseline](COMPATIBILITY.md) |
-| `appium:ignoredWebviewBundleIds` | ? | Not individually audited |
-| `appium:includeDeviceCapsToSessionInfo` | ? | Not individually audited |
-| `appium:includeSafariInWebviews` | ? | Not individually audited |
-| `appium:initialDeeplinkUrl` | ? | Not individually audited |
-| `appium:iosInstallPause` | ? | Not individually audited |
-| `appium:iosSimulatorLogsPredicate` | ? | Not individually audited |
-| `appium:iosSyslogFile` | ? | Not individually audited |
-| `appium:isHeadless` | ? | Not individually audited |
-| `appium:keepKeyChains` | ? | Not individually audited |
-| `appium:keychainPassword` | ? | Not individually audited |
-| `appium:keychainPath` | ? | Not individually audited |
-| `appium:keychainsExcludePatterns` | ? | Not individually audited |
-| `appium:language` | ? | Not individually audited |
-| `appium:locale` | ? | Not individually audited |
-| `appium:localizableStringsDir` | ? | Not individually audited |
-| `appium:maxTypingFrequency` | ? | Not individually audited |
-| `appium:mjpegScreenshotUrl` | ? | Not individually audited |
-| `appium:mjpegServerPort` | ? | Not individually audited |
-| `appium:nativeWebTap` | ? | Not individually audited |
-| `appium:nativeWebTapStrict` | ? | Not individually audited |
-| `appium:newCommandTimeout` | ? | Not individually audited |
-| `appium:noReset` | U | true rejected; false/omitted does not implement reset; [source](src/index.ts#L101-L107), [baseline](COMPATIBILITY.md) |
-| `appium:orientation` | ? | Not individually audited |
-| `appium:otherApps` | ? | Not individually audited |
-| `appium:permissions` | ? | Not individually audited |
-| `appium:platformVersion` | ? | Not individually audited |
-| `appium:prebuildWDA` | ? | Not individually audited |
-| `appium:prebuiltWDAPath` | ? | Not individually audited |
-| `appium:printPageSourceOnFindFailure` | ? | Not individually audited |
-| `appium:processArguments` | ? | Not individually audited |
-| `appium:reduceMotion` | ? | Not individually audited |
-| `appium:reduceTransparency` | ? | Not individually audited |
-| `appium:resetLocationService` | ? | Not individually audited |
-| `appium:resetOnSessionStartOnly` | ? | Not individually audited |
-| `appium:resultBundlePath` | ? | Not individually audited |
-| `appium:resultBundleVersion` | ? | Not individually audited |
-| `appium:safariAllowPopups` | ? | Not individually audited |
-| `appium:safariGarbageCollect` | ? | Not individually audited |
-| `appium:safariGlobalPreferences` | ? | Not individually audited |
-| `appium:safariIgnoreFraudWarning` | ? | Not individually audited |
-| `appium:safariIgnoreWebHostnames` | ? | Not individually audited |
-| `appium:safariInitialUrl` | ? | Not individually audited |
-| `appium:safariLogAllCommunication` | ? | Not individually audited |
-| `appium:safariLogAllCommunicationHexDump` | ? | Not individually audited |
-| `appium:safariOpenLinksInBackground` | ? | Not individually audited |
-| `appium:safariWebInspectorMaxFrameLength` | ? | Not individually audited |
-| `appium:scaleFactor` | ? | Not individually audited |
-| `appium:screenshotQuality` | ? | Not individually audited |
-| `appium:sendKeyStrategy` | ? | Not individually audited |
-| `appium:shouldTerminateApp` | ? | Not individually audited |
-| `appium:shouldUseSingletonTestManager` | ? | Not individually audited |
-| `appium:showIOSLog` | ? | Not individually audited |
-| `appium:showSafariConsoleLog` | ? | Not individually audited |
-| `appium:showSafariNetworkLog` | ? | Not individually audited |
-| `appium:showXcodeLog` | ? | Not individually audited |
-| `appium:shutdownOtherSimulators` | ? | Not individually audited |
-| `appium:simulatorDevicesSetPath` | ? | Not individually audited |
-| `appium:simulatorLogLevel` | ? | Not individually audited |
-| `appium:simulatorPasteboardAutomaticSync` | ? | Not individually audited |
-| `appium:simulatorStartupTimeout` | ? | Not individually audited |
-| `appium:simulatorTracePointer` | ? | Not individually audited |
-| `appium:simulatorWindowCenter` | ? | Not individually audited |
-| `appium:skipLogCapture` | ? | Not individually audited |
-| `appium:skipSyncUiDialogTranslation` | ? | Not individually audited |
-| `appium:skipTriggerInputEventAfterSendkeys` | ? | Not individually audited |
-| `appium:udid` | ? | Not individually audited |
-| `appium:updatedWDABundleId` | ? | Not individually audited |
-| `appium:updatedWDABundleIdSuffix` | ? | Not individually audited |
-| `appium:useJSONSource` | ? | Not individually audited |
-| `appium:useNativeCachingStrategy` | ? | Not individually audited |
-| `appium:useNewWDA` | ? | Not individually audited |
-| `appium:usePrebuiltWDA` | ? | Not individually audited |
-| `appium:usePreinstalledWDA` | ? | Not individually audited |
-| `appium:useXctestrunFile` | ? | Not individually audited |
-| `appium:waitForIdleTimeout` | ? | Not individually audited |
-| `appium:wdaBaseUrl` | ? | Not individually audited |
-| `appium:wdaBindingIP` | ? | Not individually audited |
-| `appium:wdaConnectionTimeout` | ? | Not individually audited |
-| `appium:wdaEventloopIdleDelay` | ? | Not individually audited |
-| `appium:wdaLaunchTimeout` | ? | Not individually audited |
-| `appium:wdaLocalPort` | ? | Not individually audited |
-| `appium:wdaRemotePort` | ? | Not individually audited |
-| `appium:wdaStartupRetries` | ? | Not individually audited |
-| `appium:wdaStartupRetryInterval` | ? | Not individually audited |
-| `appium:webDriverAgentUrl` | ? | Not individually audited |
-| `appium:webviewAtomWaitTimeout` | ? | Not individually audited |
-| `appium:webviewConnectRetries` | ? | Not individually audited |
-| `appium:webviewConnectTimeout` | ? | Not individually audited |
-| `appium:xcodeConfigFile` | ? | Not individually audited |
-| `appium:xcodeOrgId` | ? | Not individually audited |
-| `appium:xcodeSigningId` | ? | Not individually audited |
-| `browserName` | ? | Not individually audited |
-| `pageLoadStrategy` | ? | Not individually audited |
-| `platformName` | L | iOS baseline; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `appium:absoluteWebLocations` | WEB | ? | Not individually audited |
+| `appium:additionalWebviewBundleIds` | WEB | ? | Not individually audited |
+| `appium:allowProvisioningDeviceRegistration` | HOST | ? | Not individually audited |
+| `appium:app` | APP | U | specified value rejected; [source](src/index.ts#L101-L107), [session e2e](tests/e2e/session-isolation.mjs#L27-L35) |
+| `appium:appLaunchStateTimeoutSec` | APP | ? | Not individually audited |
+| `appium:appPushTimeout` | APP | ? | Not individually audited |
+| `appium:appTimeZone` | APP | ? | Not individually audited |
+| `appium:autoAcceptAlerts` | DEVICE | ? | Not individually audited |
+| `appium:autoDismissAlerts` | DEVICE | ? | Not individually audited |
+| `appium:autoFillPasswords` | DEVICE | ? | Not individually audited |
+| `appium:autoLaunch` | APP | ? | Not individually audited |
+| `appium:autoWebview` | WEB | ? | Not individually audited |
+| `appium:automationName` | SESSION | L | Apm2xsm, not XCUITest; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
+| `appium:bundleId` | APP | L | installed app launch only; [baseline](COMPATIBILITY.md), [lifecycle e2e](tests/e2e/app-lifecycle.mjs#L12-L38) |
+| `appium:calendarFormat` | DEVICE | ? | Not individually audited |
+| `appium:clearSystemFiles` | APP | ? | Not individually audited |
+| `appium:commandTimeouts` | SESSION | ? | Not individually audited |
+| `appium:connectHardwareKeyboard` | INPUT | ? | Not individually audited |
+| `appium:customSSLCert` | HOST | ? | Not individually audited |
+| `appium:derivedDataPath` | HOST | ? | Not individually audited |
+| `appium:deviceName` | DEVICE | L | running x86sim name, not XCUITest selection; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
+| `appium:disableAutomaticScreenshots` | OBS | ? | Not individually audited |
+| `appium:enableAsyncExecuteFromHttps` | WEB | ? | Not individually audited |
+| `appium:enablePerformanceLogging` | OBS | ? | Not individually audited |
+| `appium:enforceAppInstall` | APP | ? | Not individually audited |
+| `appium:enforceFreshSimulatorCreation` | DEVICE | ? | Not individually audited |
+| `appium:forceAppLaunch` | APP | ? | Not individually audited |
+| `appium:forceSimulatorSoftwareKeyboardPresence` | INPUT | ? | Not individually audited |
+| `appium:fullContextList` | WEB | ? | Not individually audited |
+| `appium:fullReset` | APP | U | true rejected; false/omitted does not implement reset; [source](src/index.ts#L101-L107), [baseline](COMPATIBILITY.md) |
+| `appium:ignoredWebviewBundleIds` | WEB | ? | Not individually audited |
+| `appium:includeDeviceCapsToSessionInfo` | DEVICE | ? | Not individually audited |
+| `appium:includeSafariInWebviews` | WEB | ? | Not individually audited |
+| `appium:initialDeeplinkUrl` | APP | ? | Not individually audited |
+| `appium:iosInstallPause` | APP | ? | Not individually audited |
+| `appium:iosSimulatorLogsPredicate` | OBS | ? | Not individually audited |
+| `appium:iosSyslogFile` | OBS | ? | Not individually audited |
+| `appium:isHeadless` | DEVICE | ? | Not individually audited |
+| `appium:keepKeyChains` | HOST | ? | Not individually audited |
+| `appium:keychainPassword` | HOST | ? | Not individually audited |
+| `appium:keychainPath` | HOST | ? | Not individually audited |
+| `appium:keychainsExcludePatterns` | HOST | ? | Not individually audited |
+| `appium:language` | DEVICE | ? | Not individually audited |
+| `appium:locale` | DEVICE | ? | Not individually audited |
+| `appium:localizableStringsDir` | APP | ? | Not individually audited |
+| `appium:maxTypingFrequency` | INPUT | ? | Not individually audited |
+| `appium:mjpegScreenshotUrl` | OBS | ? | Not individually audited |
+| `appium:mjpegServerPort` | OBS | ? | Not individually audited |
+| `appium:nativeWebTap` | WEB | ? | Not individually audited |
+| `appium:nativeWebTapStrict` | WEB | ? | Not individually audited |
+| `appium:newCommandTimeout` | SESSION | ? | Not individually audited |
+| `appium:noReset` | APP | U | true rejected; false/omitted does not implement reset; [source](src/index.ts#L101-L107), [baseline](COMPATIBILITY.md) |
+| `appium:orientation` | DEVICE | ? | Not individually audited |
+| `appium:otherApps` | APP | ? | Not individually audited |
+| `appium:permissions` | DEVICE | ? | Not individually audited |
+| `appium:platformVersion` | DEVICE | ? | Not individually audited |
+| `appium:prebuildWDA` | HOST | ? | Not individually audited |
+| `appium:prebuiltWDAPath` | HOST | ? | Not individually audited |
+| `appium:printPageSourceOnFindFailure` | AX | ? | Not individually audited |
+| `appium:processArguments` | APP | ? | Not individually audited |
+| `appium:reduceMotion` | DEVICE | ? | Not individually audited |
+| `appium:reduceTransparency` | DEVICE | ? | Not individually audited |
+| `appium:resetLocationService` | DEVICE | ? | Not individually audited |
+| `appium:resetOnSessionStartOnly` | APP | ? | Not individually audited |
+| `appium:resultBundlePath` | HOST | ? | Not individually audited |
+| `appium:resultBundleVersion` | HOST | ? | Not individually audited |
+| `appium:safariAllowPopups` | WEB | ? | Not individually audited |
+| `appium:safariGarbageCollect` | WEB | ? | Not individually audited |
+| `appium:safariGlobalPreferences` | WEB | ? | Not individually audited |
+| `appium:safariIgnoreFraudWarning` | WEB | ? | Not individually audited |
+| `appium:safariIgnoreWebHostnames` | WEB | ? | Not individually audited |
+| `appium:safariInitialUrl` | WEB | ? | Not individually audited |
+| `appium:safariLogAllCommunication` | WEB | ? | Not individually audited |
+| `appium:safariLogAllCommunicationHexDump` | WEB | ? | Not individually audited |
+| `appium:safariOpenLinksInBackground` | WEB | ? | Not individually audited |
+| `appium:safariWebInspectorMaxFrameLength` | WEB | ? | Not individually audited |
+| `appium:scaleFactor` | DEVICE | ? | Not individually audited |
+| `appium:screenshotQuality` | OBS | ? | Not individually audited |
+| `appium:sendKeyStrategy` | INPUT | ? | Not individually audited |
+| `appium:shouldTerminateApp` | APP | ? | Not individually audited |
+| `appium:shouldUseSingletonTestManager` | HOST | ? | Not individually audited |
+| `appium:showIOSLog` | OBS | ? | Not individually audited |
+| `appium:showSafariConsoleLog` | WEB | ? | Not individually audited |
+| `appium:showSafariNetworkLog` | WEB | ? | Not individually audited |
+| `appium:showXcodeLog` | HOST | ? | Not individually audited |
+| `appium:shutdownOtherSimulators` | DEVICE | ? | Not individually audited |
+| `appium:simulatorDevicesSetPath` | HOST | ? | Not individually audited |
+| `appium:simulatorLogLevel` | OBS | ? | Not individually audited |
+| `appium:simulatorPasteboardAutomaticSync` | DEVICE | ? | Not individually audited |
+| `appium:simulatorStartupTimeout` | HOST | ? | Not individually audited |
+| `appium:simulatorTracePointer` | DEVICE | ? | Not individually audited |
+| `appium:simulatorWindowCenter` | DEVICE | ? | Not individually audited |
+| `appium:skipLogCapture` | OBS | ? | Not individually audited |
+| `appium:skipSyncUiDialogTranslation` | DEVICE | ? | Not individually audited |
+| `appium:skipTriggerInputEventAfterSendkeys` | INPUT | ? | Not individually audited |
+| `appium:udid` | DEVICE | ? | Not individually audited |
+| `appium:updatedWDABundleId` | HOST | ? | Not individually audited |
+| `appium:updatedWDABundleIdSuffix` | HOST | ? | Not individually audited |
+| `appium:useJSONSource` | AX | ? | Not individually audited |
+| `appium:useNativeCachingStrategy` | AX | ? | Not individually audited |
+| `appium:useNewWDA` | HOST | ? | Not individually audited |
+| `appium:usePrebuiltWDA` | HOST | ? | Not individually audited |
+| `appium:usePreinstalledWDA` | HOST | ? | Not individually audited |
+| `appium:useXctestrunFile` | HOST | ? | Not individually audited |
+| `appium:waitForIdleTimeout` | SESSION | ? | Not individually audited |
+| `appium:wdaBaseUrl` | HOST | ? | Not individually audited |
+| `appium:wdaBindingIP` | HOST | ? | Not individually audited |
+| `appium:wdaConnectionTimeout` | HOST | ? | Not individually audited |
+| `appium:wdaEventloopIdleDelay` | HOST | ? | Not individually audited |
+| `appium:wdaLaunchTimeout` | HOST | ? | Not individually audited |
+| `appium:wdaLocalPort` | HOST | ? | Not individually audited |
+| `appium:wdaRemotePort` | HOST | ? | Not individually audited |
+| `appium:wdaStartupRetries` | HOST | ? | Not individually audited |
+| `appium:wdaStartupRetryInterval` | HOST | ? | Not individually audited |
+| `appium:webDriverAgentUrl` | HOST | ? | Not individually audited |
+| `appium:webviewAtomWaitTimeout` | WEB | ? | Not individually audited |
+| `appium:webviewConnectRetries` | WEB | ? | Not individually audited |
+| `appium:webviewConnectTimeout` | WEB | ? | Not individually audited |
+| `appium:xcodeConfigFile` | HOST | ? | Not individually audited |
+| `appium:xcodeOrgId` | HOST | ? | Not individually audited |
+| `appium:xcodeSigningId` | HOST | ? | Not individually audited |
+| `browserName` | WEB | ? | Not individually audited |
+| `pageLoadStrategy` | WEB | ? | Not individually audited |
+| `platformName` | SESSION | L | iOS baseline; [baseline](COMPATIBILITY.md), [session e2e](tests/e2e/session-isolation.mjs#L11-L25) |
 
 ### Additional generic capability identifiers
 
 The union of locked BaseDriver [STANDARD_CAPS](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/basedriver/capabilities.ts) and locked @appium/types 3.0.0 [BASE_DESIRED_CAP_CONSTRAINTS](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/types/lib/constraints.ts), plus `appium:options`. Names already in the XCUITest list above are not duplicated. This is not a complete list of dynamically accepted vendor capabilities; constraint registration is not behavior.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `acceptInsecureCerts` | ? | Static identifier; not individually audited |
-| `appium:options` | ? | Static identifier; not individually audited |
-| `browserVersion` | ? | Static identifier; not individually audited |
-| `proxy` | ? | Static identifier; not individually audited |
-| `setWindowRect` | ? | Static identifier; not individually audited |
-| `strictFileInteractability` | ? | Static identifier; not individually audited |
-| `timeouts` | ? | Static identifier; not individually audited |
-| `unhandledPromptBehavior` | ? | Static identifier; not individually audited |
-| `userAgent` | ? | Static identifier; not individually audited |
-| `webSocketUrl` | ? | Static identifier; not individually audited |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `acceptInsecureCerts` | WEB | ? | Static identifier; not individually audited |
+| `appium:options` | SESSION | ? | Static identifier; not individually audited |
+| `browserVersion` | WEB | ? | Static identifier; not individually audited |
+| `proxy` | WEB | ? | Static identifier; not individually audited |
+| `setWindowRect` | WEB | ? | Static identifier; not individually audited |
+| `strictFileInteractability` | INPUT | ? | Static identifier; not individually audited |
+| `timeouts` | SESSION | ? | Static identifier; not individually audited |
+| `unhandledPromptBehavior` | DEVICE | ? | Static identifier; not individually audited |
+| `userAgent` | WEB | ? | Static identifier; not individually audited |
+| `webSocketUrl` | BIDI | ? | Static identifier; not individually audited |
 
 ### Target-only extensions
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `appium:x86simExecutable` | P | local executable path; [source](src/index.ts#L115-L123), [unit tests](tests/unit/driver.test.ts#L411-L413); successful nondefault override not audited |
-| `appium:x86simTimeoutMs` | P | positive integer CLI timeout; [source](src/index.ts#L115-L123); live override not audited |
-| `appium:x86simWebInspector` | L | opt-in Safari discovery/bridge; [baseline](COMPATIBILITY.md), [inspector e2e](tests/e2e/web-inspector.mjs#L102-L135) |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `appium:x86simExecutable` | HOST | P | local executable path; [source](src/index.ts#L115-L123), [unit tests](tests/unit/driver.test.ts#L411-L413); successful nondefault override not audited |
+| `appium:x86simTimeoutMs` | HOST | P | positive integer CLI timeout; [source](src/index.ts#L115-L123); live override not audited |
+| `appium:x86simWebInspector` | WEB | L | opt-in Safari discovery/bridge; [baseline](COMPATIBILITY.md), [inspector e2e](tests/e2e/web-inspector.mjs#L102-L135) |
 
 ## Locator strategies
 
 Each native strategy heading from the [XCUITest locator reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/locator-strategies.md), plus the target's Safari CSS strategy. Scoped element searches are separately rejected; see HTTP rows.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `Class Name` | L | only TextField and Button approximations; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L27-L79), [inspector e2e](tests/e2e/web-inspector.mjs#L125-L135) |
-| `Name` | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
-| `Id` | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
-| `Accessibility Id` | L | snapshot ID or label exact match; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L27-L79), [inspector e2e](tests/e2e/web-inspector.mjs#L125-L135) |
-| `Predicate String` | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
-| `Class Chain` | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
-| `XPath` | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
-| `CSS selector` (Safari web) | L | attached Safari only; [baseline](COMPATIBILITY.md), [inspector e2e](tests/e2e/web-inspector.mjs#L102-L135) |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `Class Name` | AX | L | only TextField and Button approximations; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L27-L79), [inspector e2e](tests/e2e/web-inspector.mjs#L125-L135) |
+| `Name` | AX | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
+| `Id` | AX | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
+| `Accessibility Id` | AX | L | snapshot ID or label exact match; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L27-L79), [inspector e2e](tests/e2e/web-inspector.mjs#L125-L135) |
+| `Predicate String` | AX | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
+| `Class Chain` | AX | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
+| `XPath` | AX | U | [driver source](src/index.ts#L220-L251), [baseline](COMPATIBILITY.md) |
+| `CSS selector` (Safari web) | AX | L | attached Safari only; [baseline](COMPATIBILITY.md), [inspector e2e](tests/e2e/web-inspector.mjs#L102-L135) |
 
 ## Settings
 
 Each heading in the [XCUITest settings reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/settings.md). This is the documented settings list, not a claim that the generic Settings API honors an XCUITest setting.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `acceptAlertButtonSelector` | ? | Not individually audited |
-| `accessibilityDeadline` | ? | Not individually audited |
-| `activeAppDetectionPoint` | ? | Not individually audited |
-| `animationCoolOffTimeout` | ? | Not individually audited |
-| `autoClickAlertSelector` | ? | Not individually audited |
-| `boundElementsByIndex` | ? | Not individually audited |
-| `currentDisplayId` | ? | Not individually audited |
-| `defaultActiveApplication` | ? | Not individually audited |
-| `dismissAlertButtonSelector` | ? | Not individually audited |
-| `elementResponseAttributes` | ? | Not individually audited |
-| `enforceCustomSnapshots` | ? | Not individually audited |
-| `includeCustomActionsInPageSource` | ? | Not individually audited |
-| `includeHittableInPageSource` | ? | Not individually audited |
-| `includeMinMaxValueInPageSource` | ? | Not individually audited |
-| `includeNativeAccessibilityElementInPageSource` | ? | Not individually audited |
-| `keyboardAutocorrection` | ? | Not individually audited |
-| `keyboardPrediction` | ? | Not individually audited |
-| `keyboardWaitTimeout` | ? | Not individually audited |
-| `limitXPathContextScope` | ? | Not individually audited |
-| `maxTypingFrequency` | ? | Not individually audited |
-| `mjpegFixOrientation` | ? | Not individually audited |
-| `mjpegServerFramerate` | ? | Not individually audited |
-| `mjpegServerScreenshotQuality` | ? | Not individually audited |
-| `mjpegScalingFactor` | ? | Not individually audited |
-| `nativeWebTap` | ? | Not individually audited |
-| `nativeWebTapStrict` | ? | Not individually audited |
-| `pageSourceExcludedAttributes` | ? | Not individually audited |
-| `reduceMotion` | ? | Not individually audited |
-| `respectSystemAlerts` | ? | Not individually audited |
-| `screenshotOrientation` | ? | Not individually audited |
-| `screenshotQuality` | ? | Not individually audited |
-| `shouldUseCompactResponses` | ? | Not individually audited |
-| `skipDocumentsContainerCheck` | ? | Not individually audited |
-| `snapshotMaxChildren` | ? | Not individually audited |
-| `snapshotMaxDepth` | ? | Not individually audited |
-| `useClearTextShortcut` | ? | Not individually audited |
-| `useFirstMatch` | ? | Not individually audited |
-| `useJSONSource` | ? | Not individually audited |
-| `waitForIdleTimeout` | ? | Not individually audited |
-| `webInspectorSettings` | ? | Not individually audited |
-| `webScreenshotMode` | ? | Not individually audited |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `acceptAlertButtonSelector` | DEVICE | ? | Not individually audited |
+| `accessibilityDeadline` | AX | ? | Not individually audited |
+| `activeAppDetectionPoint` | SESSION | ? | Not individually audited |
+| `animationCoolOffTimeout` | SESSION | ? | Not individually audited |
+| `autoClickAlertSelector` | DEVICE | ? | Not individually audited |
+| `boundElementsByIndex` | AX | ? | Not individually audited |
+| `currentDisplayId` | DEVICE | ? | Not individually audited |
+| `defaultActiveApplication` | DEVICE | ? | Not individually audited |
+| `dismissAlertButtonSelector` | DEVICE | ? | Not individually audited |
+| `elementResponseAttributes` | AX | ? | Not individually audited |
+| `enforceCustomSnapshots` | AX | ? | Not individually audited |
+| `includeCustomActionsInPageSource` | AX | ? | Not individually audited |
+| `includeHittableInPageSource` | AX | ? | Not individually audited |
+| `includeMinMaxValueInPageSource` | AX | ? | Not individually audited |
+| `includeNativeAccessibilityElementInPageSource` | AX | ? | Not individually audited |
+| `keyboardAutocorrection` | INPUT | ? | Not individually audited |
+| `keyboardPrediction` | INPUT | ? | Not individually audited |
+| `keyboardWaitTimeout` | INPUT | ? | Not individually audited |
+| `limitXPathContextScope` | AX | ? | Not individually audited |
+| `maxTypingFrequency` | INPUT | ? | Not individually audited |
+| `mjpegFixOrientation` | OBS | ? | Not individually audited |
+| `mjpegServerFramerate` | OBS | ? | Not individually audited |
+| `mjpegServerScreenshotQuality` | OBS | ? | Not individually audited |
+| `mjpegScalingFactor` | OBS | ? | Not individually audited |
+| `nativeWebTap` | WEB | ? | Not individually audited |
+| `nativeWebTapStrict` | WEB | ? | Not individually audited |
+| `pageSourceExcludedAttributes` | AX | ? | Not individually audited |
+| `reduceMotion` | DEVICE | ? | Not individually audited |
+| `respectSystemAlerts` | DEVICE | ? | Not individually audited |
+| `screenshotOrientation` | OBS | ? | Not individually audited |
+| `screenshotQuality` | OBS | ? | Not individually audited |
+| `shouldUseCompactResponses` | AX | ? | Not individually audited |
+| `skipDocumentsContainerCheck` | DEVICE | ? | Not individually audited |
+| `snapshotMaxChildren` | AX | ? | Not individually audited |
+| `snapshotMaxDepth` | AX | ? | Not individually audited |
+| `useClearTextShortcut` | INPUT | ? | Not individually audited |
+| `useFirstMatch` | AX | ? | Not individually audited |
+| `useJSONSource` | AX | ? | Not individually audited |
+| `waitForIdleTimeout` | SESSION | ? | Not individually audited |
+| `webInspectorSettings` | WEB | ? | Not individually audited |
+| `webScreenshotMode` | WEB | ? | Not individually audited |
 
 ## Native element attributes
 
 Each heading in the [XCUITest element attributes reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/element-attributes.md). Status concerns `getAttribute`, not similarly named dedicated WebDriver endpoints; the latter have their own HTTP rows.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `type` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `name` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `value` | L | snapshot value only; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
-| `placeholderValue` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `minValue` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `maxValue` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `enabled` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `selected` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `focused` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `hittable` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `accessible` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `nativeAccessibilityElement` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `index` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `rect` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `traits` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
-| `customActions` | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `type` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `name` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `value` | AX | L | snapshot value only; [baseline](COMPATIBILITY.md), [catalog e2e](tests/e2e/uikit-catalog.mjs#L44-L102), [inspector e2e](tests/e2e/web-inspector.mjs#L127-L134) |
+| `placeholderValue` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `minValue` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `maxValue` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `enabled` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `selected` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `focused` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `hittable` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `accessible` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `nativeAccessibilityElement` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `index` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `rect` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `traits` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
+| `customActions` | AX | U | non-value name rejected; [source](src/index.ts#L328-L330) |
 
 ## BiDi command identifiers
 
 Each command from locked BaseDriver [BIDI_COMMANDS](https://github.com/appium/appium/blob/19b5d082d57bad563511d5120ef7fd8da63788b3/packages/base-driver/lib/protocol/bidi-commands/index.ts); this is its static generic protocol map, not an XCUITest-specific completeness claim. [Baseline](COMPATIBILITY.md) says there is no target BiDi support; individual commands remain unassessed rather than inferring dispatch from their registration. Generic BaseDriver events and dynamic/plugin commands are not enumerated here; the separate XCUITest documentation surface follows.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `session.status` | ? | `bidiStatus`; not individually audited |
-| `session.new` | ? | `bidiSessionNew`; not individually audited |
-| `session.end` | ? | `bidiSessionEnd`; not individually audited |
-| `session.subscribe` | ? | `bidiSubscribe`; not individually audited |
-| `session.unsubscribe` | ? | `bidiUnsubscribe`; not individually audited |
-| `browser.close` | ? | `bidiBrowserClose`; not individually audited |
-| `browser.createUserContext` | ? | `bidiBrowserCreateUserContext`; not individually audited |
-| `browser.getClientWindows` | ? | `bidiBrowserGetClientWindows`; not individually audited |
-| `browser.getUserContexts` | ? | `bidiBrowserGetUserContexts`; not individually audited |
-| `browser.removeUserContext` | ? | `bidiBrowserRemoveUserContext`; not individually audited |
-| `browser.setClientWindowState` | ? | `bidiBrowserSetClientWindowState`; not individually audited |
-| `browser.setDownloadBehavior` | ? | `bidiBrowserSetDownloadBehavior`; not individually audited |
-| `browsingContext.activate` | ? | `bidiBrowsingContextActivate`; not individually audited |
-| `browsingContext.captureScreenshot` | ? | `bidiBrowsingContextCaptureScreenshot`; not individually audited |
-| `browsingContext.close` | ? | `bidiBrowsingContextClose`; not individually audited |
-| `browsingContext.create` | ? | `bidiBrowsingContextCreate`; not individually audited |
-| `browsingContext.getTree` | ? | `bidiBrowsingContextGetTree`; not individually audited |
-| `browsingContext.handleUserPrompt` | ? | `bidiBrowsingContextHandleUserPrompt`; not individually audited |
-| `browsingContext.locateNodes` | ? | `bidiBrowsingContextLocateNodes`; not individually audited |
-| `browsingContext.navigate` | ? | `bidiNavigate`; not individually audited |
-| `browsingContext.print` | ? | `bidiBrowsingContextPrint`; not individually audited |
-| `browsingContext.reload` | ? | `bidiBrowsingContextReload`; not individually audited |
-| `browsingContext.setBypassCSP` | ? | `bidiBrowsingContextSetBypassCSP`; not individually audited |
-| `browsingContext.setViewport` | ? | `bidiBrowsingContextSetViewport`; not individually audited |
-| `browsingContext.startScreencast` | ? | `bidiBrowsingContextStartScreencast`; not individually audited |
-| `browsingContext.stopScreencast` | ? | `bidiBrowsingContextStopScreencast`; not individually audited |
-| `browsingContext.traverseHistory` | ? | `bidiBrowsingContextTraverseHistory`; not individually audited |
-| `emulation.setForcedColorsModeThemeOverride` | ? | `bidiEmulationSetForcedColorsModeThemeOverride`; not individually audited |
-| `emulation.setGeolocationOverride` | ? | `bidiEmulationSetGeolocationOverride`; not individually audited |
-| `emulation.setLocaleOverride` | ? | `bidiEmulationSetLocaleOverride`; not individually audited |
-| `emulation.setMediaFeaturesOverride` | ? | `bidiEmulationSetMediaFeaturesOverride`; not individually audited |
-| `emulation.setNetworkConditions` | ? | `bidiEmulationSetNetworkConditions`; not individually audited |
-| `emulation.setScreenSettingsOverride` | ? | `bidiEmulationSetScreenSettingsOverride`; not individually audited |
-| `emulation.setScreenOrientationOverride` | ? | `bidiEmulationSetScreenOrientationOverride`; not individually audited |
-| `emulation.setUserAgentOverride` | ? | `bidiEmulationSetUserAgentOverride`; not individually audited |
-| `emulation.setViewportMetaOverride` | ? | `bidiEmulationSetViewportMetaOverride`; not individually audited |
-| `emulation.setScriptingEnabled` | ? | `bidiEmulationSetScriptingEnabled`; not individually audited |
-| `emulation.setScrollbarTypeOverride` | ? | `bidiEmulationSetScrollbarTypeOverride`; not individually audited |
-| `emulation.setTimezoneOverride` | ? | `bidiEmulationSetTimezoneOverride`; not individually audited |
-| `emulation.setTouchOverride` | ? | `bidiEmulationSetTouchOverride`; not individually audited |
-| `network.addDataCollector` | ? | `bidiNetworkAddDataCollector`; not individually audited |
-| `network.addIntercept` | ? | `bidiNetworkAddIntercept`; not individually audited |
-| `network.continueRequest` | ? | `bidiNetworkContinueRequest`; not individually audited |
-| `network.continueResponse` | ? | `bidiNetworkContinueResponse`; not individually audited |
-| `network.continueWithAuth` | ? | `bidiNetworkContinueWithAuth`; not individually audited |
-| `network.disownData` | ? | `bidiNetworkDisownData`; not individually audited |
-| `network.failRequest` | ? | `bidiNetworkFailRequest`; not individually audited |
-| `network.getData` | ? | `bidiNetworkGetData`; not individually audited |
-| `network.provideResponse` | ? | `bidiNetworkProvideResponse`; not individually audited |
-| `network.removeDataCollector` | ? | `bidiNetworkRemoveDataCollector`; not individually audited |
-| `network.removeIntercept` | ? | `bidiNetworkRemoveIntercept`; not individually audited |
-| `network.setCacheBehavior` | ? | `bidiNetworkSetCacheBehavior`; not individually audited |
-| `network.setExtraHeaders` | ? | `bidiNetworkSetExtraHeaders`; not individually audited |
-| `script.addPreloadScript` | ? | `bidiScriptAddPreloadScript`; not individually audited |
-| `script.callFunction` | ? | `bidiScriptCallFunction`; not individually audited |
-| `script.disown` | ? | `bidiScriptDisown`; not individually audited |
-| `script.evaluate` | ? | `bidiScriptEvaluate`; not individually audited |
-| `script.getRealms` | ? | `bidiScriptGetRealms`; not individually audited |
-| `script.removePreloadScript` | ? | `bidiScriptRemovePreloadScript`; not individually audited |
-| `storage.getCookies` | ? | `bidiStorageGetCookies`; not individually audited |
-| `storage.setCookie` | ? | `bidiStorageSetCookie`; not individually audited |
-| `storage.deleteCookies` | ? | `bidiStorageDeleteCookies`; not individually audited |
-| `input.performActions` | ? | `bidiInputPerformActions`; not individually audited |
-| `input.releaseActions` | ? | `bidiInputReleaseActions`; not individually audited |
-| `input.setFiles` | ? | `bidiInputSetFiles`; not individually audited |
-| `webExtension.install` | ? | `bidiWebExtensionInstall`; not individually audited |
-| `webExtension.uninstall` | ? | `bidiWebExtensionUninstall`; not individually audited |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `session.status` | BIDI | ? | `bidiStatus`; not individually audited |
+| `session.new` | BIDI | ? | `bidiSessionNew`; not individually audited |
+| `session.end` | BIDI | ? | `bidiSessionEnd`; not individually audited |
+| `session.subscribe` | BIDI | ? | `bidiSubscribe`; not individually audited |
+| `session.unsubscribe` | BIDI | ? | `bidiUnsubscribe`; not individually audited |
+| `browser.close` | BIDI | ? | `bidiBrowserClose`; not individually audited |
+| `browser.createUserContext` | BIDI | ? | `bidiBrowserCreateUserContext`; not individually audited |
+| `browser.getClientWindows` | BIDI | ? | `bidiBrowserGetClientWindows`; not individually audited |
+| `browser.getUserContexts` | BIDI | ? | `bidiBrowserGetUserContexts`; not individually audited |
+| `browser.removeUserContext` | BIDI | ? | `bidiBrowserRemoveUserContext`; not individually audited |
+| `browser.setClientWindowState` | BIDI | ? | `bidiBrowserSetClientWindowState`; not individually audited |
+| `browser.setDownloadBehavior` | BIDI | ? | `bidiBrowserSetDownloadBehavior`; not individually audited |
+| `browsingContext.activate` | BIDI | ? | `bidiBrowsingContextActivate`; not individually audited |
+| `browsingContext.captureScreenshot` | BIDI | ? | `bidiBrowsingContextCaptureScreenshot`; not individually audited |
+| `browsingContext.close` | BIDI | ? | `bidiBrowsingContextClose`; not individually audited |
+| `browsingContext.create` | BIDI | ? | `bidiBrowsingContextCreate`; not individually audited |
+| `browsingContext.getTree` | BIDI | ? | `bidiBrowsingContextGetTree`; not individually audited |
+| `browsingContext.handleUserPrompt` | BIDI | ? | `bidiBrowsingContextHandleUserPrompt`; not individually audited |
+| `browsingContext.locateNodes` | BIDI | ? | `bidiBrowsingContextLocateNodes`; not individually audited |
+| `browsingContext.navigate` | BIDI | ? | `bidiNavigate`; not individually audited |
+| `browsingContext.print` | BIDI | ? | `bidiBrowsingContextPrint`; not individually audited |
+| `browsingContext.reload` | BIDI | ? | `bidiBrowsingContextReload`; not individually audited |
+| `browsingContext.setBypassCSP` | BIDI | ? | `bidiBrowsingContextSetBypassCSP`; not individually audited |
+| `browsingContext.setViewport` | BIDI | ? | `bidiBrowsingContextSetViewport`; not individually audited |
+| `browsingContext.startScreencast` | BIDI | ? | `bidiBrowsingContextStartScreencast`; not individually audited |
+| `browsingContext.stopScreencast` | BIDI | ? | `bidiBrowsingContextStopScreencast`; not individually audited |
+| `browsingContext.traverseHistory` | BIDI | ? | `bidiBrowsingContextTraverseHistory`; not individually audited |
+| `emulation.setForcedColorsModeThemeOverride` | BIDI | ? | `bidiEmulationSetForcedColorsModeThemeOverride`; not individually audited |
+| `emulation.setGeolocationOverride` | BIDI | ? | `bidiEmulationSetGeolocationOverride`; not individually audited |
+| `emulation.setLocaleOverride` | BIDI | ? | `bidiEmulationSetLocaleOverride`; not individually audited |
+| `emulation.setMediaFeaturesOverride` | BIDI | ? | `bidiEmulationSetMediaFeaturesOverride`; not individually audited |
+| `emulation.setNetworkConditions` | BIDI | ? | `bidiEmulationSetNetworkConditions`; not individually audited |
+| `emulation.setScreenSettingsOverride` | BIDI | ? | `bidiEmulationSetScreenSettingsOverride`; not individually audited |
+| `emulation.setScreenOrientationOverride` | BIDI | ? | `bidiEmulationSetScreenOrientationOverride`; not individually audited |
+| `emulation.setUserAgentOverride` | BIDI | ? | `bidiEmulationSetUserAgentOverride`; not individually audited |
+| `emulation.setViewportMetaOverride` | BIDI | ? | `bidiEmulationSetViewportMetaOverride`; not individually audited |
+| `emulation.setScriptingEnabled` | BIDI | ? | `bidiEmulationSetScriptingEnabled`; not individually audited |
+| `emulation.setScrollbarTypeOverride` | BIDI | ? | `bidiEmulationSetScrollbarTypeOverride`; not individually audited |
+| `emulation.setTimezoneOverride` | BIDI | ? | `bidiEmulationSetTimezoneOverride`; not individually audited |
+| `emulation.setTouchOverride` | BIDI | ? | `bidiEmulationSetTouchOverride`; not individually audited |
+| `network.addDataCollector` | BIDI | ? | `bidiNetworkAddDataCollector`; not individually audited |
+| `network.addIntercept` | BIDI | ? | `bidiNetworkAddIntercept`; not individually audited |
+| `network.continueRequest` | BIDI | ? | `bidiNetworkContinueRequest`; not individually audited |
+| `network.continueResponse` | BIDI | ? | `bidiNetworkContinueResponse`; not individually audited |
+| `network.continueWithAuth` | BIDI | ? | `bidiNetworkContinueWithAuth`; not individually audited |
+| `network.disownData` | BIDI | ? | `bidiNetworkDisownData`; not individually audited |
+| `network.failRequest` | BIDI | ? | `bidiNetworkFailRequest`; not individually audited |
+| `network.getData` | BIDI | ? | `bidiNetworkGetData`; not individually audited |
+| `network.provideResponse` | BIDI | ? | `bidiNetworkProvideResponse`; not individually audited |
+| `network.removeDataCollector` | BIDI | ? | `bidiNetworkRemoveDataCollector`; not individually audited |
+| `network.removeIntercept` | BIDI | ? | `bidiNetworkRemoveIntercept`; not individually audited |
+| `network.setCacheBehavior` | BIDI | ? | `bidiNetworkSetCacheBehavior`; not individually audited |
+| `network.setExtraHeaders` | BIDI | ? | `bidiNetworkSetExtraHeaders`; not individually audited |
+| `script.addPreloadScript` | BIDI | ? | `bidiScriptAddPreloadScript`; not individually audited |
+| `script.callFunction` | BIDI | ? | `bidiScriptCallFunction`; not individually audited |
+| `script.disown` | BIDI | ? | `bidiScriptDisown`; not individually audited |
+| `script.evaluate` | BIDI | ? | `bidiScriptEvaluate`; not individually audited |
+| `script.getRealms` | BIDI | ? | `bidiScriptGetRealms`; not individually audited |
+| `script.removePreloadScript` | BIDI | ? | `bidiScriptRemovePreloadScript`; not individually audited |
+| `storage.getCookies` | BIDI | ? | `bidiStorageGetCookies`; not individually audited |
+| `storage.setCookie` | BIDI | ? | `bidiStorageSetCookie`; not individually audited |
+| `storage.deleteCookies` | BIDI | ? | `bidiStorageDeleteCookies`; not individually audited |
+| `input.performActions` | BIDI | ? | `bidiInputPerformActions`; not individually audited |
+| `input.releaseActions` | BIDI | ? | `bidiInputReleaseActions`; not individually audited |
+| `input.setFiles` | BIDI | ? | `bidiInputSetFiles`; not individually audited |
+| `webExtension.install` | BIDI | ? | `bidiWebExtensionInstall`; not individually audited |
+| `webExtension.uninstall` | BIDI | ? | `bidiWebExtensionUninstall`; not individually audited |
 
 ## XCUITest BiDi documented events
 
 The [pinned XCUITest BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md) has an Events section and no separate Commands section. Rows are the level-three event headings whose CDDL `method` matches; `?` means not individually audited on apm2xsm, not that upstream event behavior is available. The CDDL declaration spells `log.entryAded` once; its heading and wire `method` are `log.entryAdded`, which is the identifier catalogued here. These are event IDs, separate from the generic BaseDriver command map above.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `log.entryAdded` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `appium:xcuitest.contextUpdated` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `appium:mediaStream.started` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `appium:mediaStream.units` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `appium:mediaStream.formatChanged` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `appium:mediaStream.ended` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `appium:xcuitest.networkMonitor` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `appium:xcuitest.systemMonitor` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `log.entryAdded` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `appium:xcuitest.contextUpdated` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `appium:mediaStream.started` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `appium:mediaStream.units` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `appium:mediaStream.formatChanged` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `appium:mediaStream.ended` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `appium:xcuitest.networkMonitor` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `appium:xcuitest.systemMonitor` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
 
 ### Documented log entry types
 
 These are six `log.entryAdded` payload type values, not six additional event methods. They are individually unassessed; they are counted separately from event IDs.
 
-| Identifier | Status | Evidence / qualification |
-|---|---|---|
-| `log.entryAdded / type=crashlog` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `log.entryAdded / type=syslog` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `log.entryAdded / type=safariConsole` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `log.entryAdded / type=safariNetwork` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `log.entryAdded / type=performance` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
-| `log.entryAdded / type=server` | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| Identifier | Backend group | Status | Evidence / qualification |
+|---|---|---|---|
+| `log.entryAdded / type=crashlog` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `log.entryAdded / type=syslog` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `log.entryAdded / type=safariConsole` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `log.entryAdded / type=safariNetwork` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `log.entryAdded / type=performance` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
+| `log.entryAdded / type=server` | BIDI | ? | [upstream BiDi reference](https://github.com/appium/appium-xcuitest-driver/blob/827b353ab884172e6a29f02116d51427c992ddcd/docs/reference/bidi.md); not individually audited |
 
 ### Related existing operations and capabilities
 
@@ -677,6 +683,20 @@ Extraction is limited to level-three headings under `Events` checked against the
 ## Counts and regeneration
 
 Counts are catalog rows, not a feature-coverage percentage, compatibility score, or count of independent tests: aliases, different surface kinds and repeated underlying behavior are not comparable. Overlap HTTP registrations are counted once. Status totals include target-only and generic surface rows separately as shown. Run `node generate-compatibility-inventory.cjs` from the repository root with Node compatible with package.json (this audit used Node 22.24.0), installed dependencies matching package-lock.json, and a working GitHub CLI with access to the public GitHub API. It reads the nine remote sources in the manifest, local package metadata/compiled maps and the lockfile; it writes only this document. It does not run tests, touch a device, contact any other network source, or install dependencies. Generation aborts on dependency version mismatch, missing literal handlers or unsupported map-property syntax. Output is deterministic for identical pinned remote contents, installed package contents and generator; review baseline evidence separately when it changes.
+
+| Backend group | Row assignments |
+|---|---:|
+| SESSION — Appium protocol and session control | 23 |
+| AX — Accessibility hierarchy and element identity | 75 |
+| INPUT — W3C input, touch and keyboard | 35 |
+| WEB — WebKit Inspector and browser contexts | 93 |
+| APP — App lifecycle and data isolation | 45 |
+| DEVICE — Simulator and device services | 119 |
+| OBS — Media, logs and diagnostics | 44 |
+| HOST — XCTest, WDA and host integration | 48 |
+| BIDI — BiDi protocol and events | 82 |
+
+Total catalog rows: 559; total group assignments: 564; rows with multiple groups: 5.
 
 | Section | Rows | L | P | U | ? |
 |---|---:|---:|---:|---:|---:|

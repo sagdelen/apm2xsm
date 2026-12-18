@@ -31,7 +31,7 @@ private final class ProbeController: UIViewController {
         view.backgroundColor = .systemBackground
         webViews.axis = .vertical
         webViews.distribution = .fillEqually
-        selector.selectedSegmentIndex = 0
+        selector.selectedSegmentIndex = ProcessInfo.processInfo.arguments.contains("--native-touch") ? 1 : 0
         selector.addTarget(self, action: #selector(selectProbe), for: .valueChanged)
         let layout = UIStackView(arrangedSubviews: [selector, content])
         layout.axis = .vertical
@@ -82,6 +82,7 @@ private final class TouchSurface: UIView {
     private var ids: [ObjectIdentifier: Int] = [:]
     private var nextId = 0
     private var sequence = 0
+    private var recordedEvents: [TouchEvent] = []
     private let trace = TouchTrace()
 
     init() {
@@ -90,6 +91,8 @@ private final class TouchSurface: UIView {
         backgroundColor = .secondarySystemBackground
         isAccessibilityElement = true
         accessibilityLabel = "Native touch surface"
+        accessibilityIdentifier = "native-touch-surface"
+        accessibilityValue = "[]"
     }
 
     required init?(coder: NSCoder) { fatalError("Unsupported initializer") }
@@ -131,7 +134,15 @@ private final class TouchSurface: UIView {
         }.sorted { $0.id < $1.id }
         let ended = ending ? Set(changed.map(\.id)) : []
         let active = ids.values.filter { !ended.contains($0) }.sorted()
-        trace.append(TouchEvent(sequence: sequence, phase: phase, active: active, changed: changed))
+        let event = TouchEvent(sequence: sequence, phase: phase, active: active, changed: changed)
+        recordedEvents.append(event)
+        do {
+            let data = try JSONEncoder().encode(recordedEvents)
+            accessibilityValue = String(decoding: data, as: UTF8.self)
+        } catch {
+            preconditionFailure("Could not encode native touch trace: \(error)")
+        }
+        trace.append(event)
         sequence += 1
     }
 }

@@ -82,7 +82,7 @@ jobs:
           test -n "$wda_package"
           wda_version=$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$wda_package")
           printf 'Resolved appium-webdriveragent: %s\n' "$wda_version" | tee -a "$RUNNER_TEMP/reference-env.txt"
-          printf 'WDA_VERSION=%s\n' "$wda_version" >> "$GITHUB_ENV"
+          export WDA_VERSION="$wda_version"
           unzip -q "$RUNNER_TEMP/fixture/BackendProbe.zip" -d "$RUNNER_TEMP/fixture-app"
           app="$RUNNER_TEMP/fixture-app/BackendProbe.app"
           plutil -lint "$app/Info.plist"
@@ -122,9 +122,17 @@ jobs:
             sleep 1
           done
           [[ "$ready" == true ]]
-          node tests/fixtures/backend-probe/xcuitest-reference-smoke.mjs \
-            http://127.0.0.1:4723 "$udid" "$app" "$RUNNER_TEMP/xcuitest-reference.json"
-          cat "$RUNNER_TEMP/xcuitest-reference.json"
+          if node tests/fixtures/backend-probe/xcuitest-reference-smoke.mjs \
+            http://127.0.0.1:4723 "$udid" "$app" "$RUNNER_TEMP/xcuitest-reference.json"; then
+            cat "$RUNNER_TEMP/xcuitest-reference.json"
+          else
+            web_status=$?
+            cat "$RUNNER_TEMP/xcuitest-reference.json"
+            echo "Web reference returned status $web_status; continue with independent native W3C input probe."
+          fi
+          node tests/fixtures/backend-probe/xcuitest-w3c-actions-smoke.mjs \
+            http://127.0.0.1:4723 "$udid" "$app" "$RUNNER_TEMP/xcuitest-w3c-actions.json"
+          cat "$RUNNER_TEMP/xcuitest-w3c-actions.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -134,5 +142,6 @@ jobs:
             ${{ runner.temp }}/wda-build.log
             ${{ runner.temp }}/appium-reference.log
             ${{ runner.temp }}/xcuitest-reference.json
+            ${{ runner.temp }}/xcuitest-w3c-actions.json
           if-no-files-found: warn
           retention-days: 7

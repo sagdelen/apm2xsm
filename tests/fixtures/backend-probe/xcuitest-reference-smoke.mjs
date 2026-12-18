@@ -68,6 +68,7 @@ try {
   sessionId = created.sessionId;
   report.session = {created: true, sessionId, capabilities: created.capabilities};
   report.wdaStatus = await request('/status', 'GET', undefined, 10000, 'http://127.0.0.1:8100');
+  report.reference.webdriveragent = report.wdaStatus.build?.version ?? process.env.WDA_VERSION ?? null;
 
   const endpoint = `/session/${encodeURIComponent(sessionId)}`;
   let contexts;

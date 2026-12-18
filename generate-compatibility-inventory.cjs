@@ -157,12 +157,88 @@ const esc = s => String(s).replace(/\|/g, '\\|');
 let text = '';
 const add = s => {text += s + '\n';};
 const counts = {};
-const row = (section, id, status, detail) => {
+const groupNames = {
+  SESSION:'Appium protocol and session control',
+  AX:'Accessibility hierarchy and element identity',
+  INPUT:'W3C input, touch and keyboard',
+  WEB:'WebKit Inspector and browser contexts',
+  APP:'App lifecycle and data isolation',
+  DEVICE:'Simulator and device services',
+  OBS:'Media, logs and diagnostics',
+  HOST:'XCTest, WDA and host integration',
+  BIDI:'BiDi protocol and events',
+};
+const groupCounts = Object.fromEntries(Object.keys(groupNames).map(group => [group, 0]));
+let multiGroupRows = 0;
+const bareId = id => String(id).replace(/^`|`$/g, '').replace(/ \\(Safari web\\)$/, '');
+const dependencyGroups = (section, id, context = {}) => {
+  const name = bareId(id);
+  if (/^BiDi$|^XCUITest BiDi/.test(section)) return ['BIDI'];
+  if (section === 'HTTP') {
+    const operation = `${context.url || ''} ${context.handler || ''} ${name}`;
+    if (/\/source$/.test(context.url || '')) return ['AX', 'WEB'];
+    if (/\/(?:element|elements)(?:\/|$)|findElement|findElements|elementDisplayed|getAttribute|getElementRect/.test(operation)) return ['AX'];
+    if (/\/(?:actions|keys|keyboard)(?:\/|$)|performActions|releaseActions|pressKey|releaseKey/.test(operation)) return ['INPUT'];
+    if (/\/(?:context|contexts|url|window|cookie|cookies|frame|fedcm|storageaccess|webauthn|secure-payment-confirmation|execute\/async|title|print|refresh|forward|back|cdp)(?:\/|$)|getContexts|getCurrentContext|setContext|setUrl|getUrl|executeAsync|executeSync/.test(operation)) return ['WEB'];
+    if (/screenshot|recording|\/logs?(?:\/|$)|getLog|logEvent/.test(operation)) return ['OBS'];
+    if (/appium\/device\/(?:activate_app|app_installed|terminate_app|app_state)|launchApp|activateApp|terminateApp|queryAppState|isAppInstalled/.test(operation)) return ['APP'];
+    if (/\/(?:sensor|pressuresource|privacy|orientation|rotation|location|alert)(?:\/|$)|(?:permission|biometric|clipboard|pasteboard|device|simulator|lock|unlock|notification)/i.test(operation)) return ['DEVICE'];
+    if (/appium\/app\/(?:background|strings)/.test(operation)) return ['APP'];
+    if (/appium\/log_event|reporting\/generate_test_report/.test(operation)) return ['OBS'];
+    if (/\/(?:status|timeouts|appium\/(?:capabilities|commands|extensions|settings)|custom-handlers\/set-mode|execute\/sync)$/.test(operation) ||
+        /^(?:GET \/appium\/sessions|POST \/session|DELETE \/session\/:sessionId)$/.test(name)) return ['SESSION'];
+    throw new Error(`Unclassified HTTP operation: ${name}`);
+  }
+  if (section === 'mobile') {
+    if (/^mobile: (start|stop)XCTestScreenRecording$/.test(name)) return ['HOST', 'OBS'];
+    if (/XCTest|AutomationSession|Certificate|Keychain/.test(name)) return ['HOST'];
+    if (/Context|Safari|Web|viewportRect|viewportScreenshot|calibrateWeb/.test(name)) return name === 'mobile: viewportScreenshot' ? ['WEB', 'OBS'] : ['WEB'];
+    if (/^mobile: deepLink$/.test(name)) return ['APP', 'WEB'];
+    if (/^(mobile: )?(source|performAccessibilityAudit|scrollToElement|rotateElement)$/.test(name)) return ['AX'];
+    if (/^(mobile: )?(tap|tapWithNumberOfTaps|doubleTap|drag|dragFromTo(?:ForDuration|WithVelocity)?|swipe|pinch|scroll|touchAndHold|twoFingerTap|forcePress|pressButton|keys|hideKeyboard|isKeyboardShown|selectPickerWheelValue|performHandGesture|performIndigoHidEvent|performIoHidEvent|rotateDigitalCrown|shake)$/.test(name)) return ['INPUT'];
+    if (/App|app|File|Folder|file|folder|Keychain|Certificate/.test(name)) return ['APP'];
+    if (/Recording|recording|Logs|logs|Perf|perf|Monitor|monitor|Media|media|Stream|stream|Screenshot|screenshot/.test(name)) return ['OBS'];
+    if (/Location|location|Permission|permission|Biometric|biometric|Appearance|appearance|contentSize|ContentSize|Contrast|VoiceOver|voiceOver|Alert|alert|Battery|battery|Clipboard|clipboard|Pasteboard|pasteboard|Lock|lock|Unlock|unlock|Notification|notification|Device|device|Display|display|Hinge|hinge|Orientation|orientation|simctl|Siri|siri|Localization|localization|ConditionInducer|conditionInducer|MemoryWarning|PressableButtons/.test(name)) return ['DEVICE'];
+    throw new Error(`Unclassified XCUITest execute method: ${name}`);
+  }
+  if (section === 'capabilities' || section === 'generic caps' || section === 'target caps') {
+    if (/webSocketUrl|bidi/i.test(name)) return ['BIDI'];
+    if (/wda|webdriveragent|xcode|xctest|provision|signing|derivedData|simulatorDevicesSetPath|simulatorStartup|keychain|keepKeyChains|customSSLCert|resultBundle|singletonTestManager|x86simExecutable|x86simTimeoutMs/i.test(name)) return ['HOST'];
+    if (/webview|safari|webInspector|nativeWebTap|absoluteWeb|browserName|browserVersion|webScreenshot|fullContextList|enableAsyncExecuteFromHttps|userAgent|acceptInsecureCerts|proxy/i.test(name)) return ['WEB'];
+    if (/keyboard|typing|sendKey|triggerInput/i.test(name)) return ['INPUT'];
+    if (/screenshot|mjpeg|recording|logging|syslog|performance|simulatorLog|showIOSLog|skipLogCapture/i.test(name)) return ['OBS'];
+    if (/^appium:(app|bundleId|otherApps|noReset|fullReset|autoLaunch|forceAppLaunch|shouldTerminateApp|enforceAppInstall|appPushTimeout|iosInstallPause|resetOnSessionStartOnly|initialDeeplinkUrl)/i.test(name)) return ['APP'];
+    if (/autoFillPasswords/i.test(name)) return ['DEVICE'];
+    if (/device|udid|orientation|location|permission|biometric|clipboard|pasteboard|locale|language|calendarFormat|timezone|timeZone|appearance|motion|transparency|alert|condition|headless|scaleFactor|hardwareKeyboard|platformVersion|shutdownOtherSimulators|simulatorTracePointer|simulatorWindowCenter|enforceFreshSimulatorCreation/i.test(name)) return ['DEVICE'];
+    if (/localizableStringsDir|processArguments|clearSystemFiles/i.test(name)) return ['APP'];
+    if (/printPageSourceOnFindFailure|useJSONSource|useNativeCachingStrategy/i.test(name)) return ['AX'];
+    if (/pageLoadStrategy|setWindowRect/i.test(name)) return ['WEB'];
+    if (/strictFileInteractability/i.test(name)) return ['INPUT'];
+    if (/unhandledPromptBehavior|skipSyncUiDialogTranslation/i.test(name)) return ['DEVICE'];
+    return ['SESSION'];
+  }
+  if (section === 'locators') return name === 'CSS selector' ? ['WEB'] : ['AX'];
+  if (section === 'attributes') return ['AX'];
+  if (section === 'settings') {
+    if (/snapshot|accessibility|element|hittable|pageSource|XPath|firstMatch|compactResponses|customActions|useJSONSource/i.test(name)) return ['AX'];
+    if (/keyboard|Typing|ClearText/i.test(name)) return ['INPUT'];
+    if (/web|Inspector|nativeWebTap/i.test(name)) return ['WEB'];
+    if (/mjpeg|screenshot/i.test(name)) return ['OBS'];
+    if (/Alert|alert|DocumentsContainer|currentDisplayId|reduceMotion|defaultActiveApplication/i.test(name)) return ['DEVICE'];
+    return ['SESSION'];
+  }
+  throw new Error(`Unclassified inventory section: ${section}`);
+};
+const row = (section, id, status, detail, context = {}) => {
+  const groups = dependencyGroups(section, id, context);
+  if (!groups.length || groups.some(group => !groupNames[group])) throw new Error(`Missing dependency group for ${section}: ${id}`);
+  if (groups.length > 1) multiGroupRows++;
+  for (const group of new Set(groups)) groupCounts[group]++;
   counts[section] ??= {total:0,L:0,P:0,U:0,'?':0};
   counts[section].total++; counts[section][status]++;
-  add(`| ${id} | ${status} | ${detail} |`);
+  add(`| ${id} | ${groups.join(', ')} | ${status} | ${detail} |`);
 };
-const table = () => add('| Identifier | Status | Evidence / qualification |\n|---|---|---|');
+const table = () => add('| Identifier | Backend group | Status | Evidence / qualification |\n|---|---|---|---|');
 const headingIds = (s, re) => [...s.matchAll(re)].map(m => m[1].trim());
 add(`# Versioned compatibility inventory
 
@@ -178,6 +254,12 @@ Baseline date: 2026-12-15. Target: repository commit \`38c656d3c85b82e3ea6483aba
 Evidence links apply to the particular operation's reported case only. Unit tests such as [driver.test.ts](tests/unit/driver.test.ts), [inspector-page.test.ts](tests/unit/inspector-page.test.ts), and [web-inspector.test.ts](tests/unit/web-inspector.test.ts) mock backends and are not live evidence. The code [driver](src/index.ts) is implementation evidence, not proof of interoperability. Reproduction and specific observed limitations are in [COMPATIBILITY.md](COMPATIBILITY.md).
 
 Scope is the static maps and reference pages linked per section, not all WebDriver standards versions, all Appium plugins/server extensions, dynamic routes, WebKit protocols or WebDriverAgent's separate API. The present execution target is an iOS simulator on x86sim; real-device, tvOS/watchOS and WDA-dependent features remain visible for feasibility assessment, with no decision that they are excluded from the final compatibility goal. Upstream docs and maps can differ; undocumented or dynamically registered entries are not presumed absent. Endpoint paths omit any configured Appium base path.
+
+## Shared backend dependency groups
+
+The **Backend group** column assigns every catalog row to one or more shared implementation dependencies; a cross-context contract can belong to multiple groups. This is a first-pass architecture map, not a coverage claim or a substitute for checking each pinned handler and its observable success/error semantics. <code>SESSION</code> covers Appium protocol/session control; <code>AX</code> accessibility hierarchy and element identity; <code>INPUT</code> W3C input, touch and keyboard; <code>WEB</code> WebKit Inspector and browser contexts; <code>APP</code> app lifecycle and data isolation; <code>DEVICE</code> simulator/device services; <code>OBS</code> media, logs and diagnostics; <code>HOST</code> XCTest/WDA and host integration; <code>BIDI</code> BiDi protocol/events. <code>SESSION</code>-grouped generic protocol rows may be implemented by Appium itself and need not imply an x86sim primitive. Multi-group rows are intentional where the same endpoint or capability spans backends.
+
+Groups prioritize shared backend questions, not milestone approval or a delivery sequence. The highest-order feasibility gates are: (1) AX identity and selector semantics, (2) W3C multi-source timing/cancellation, (3) exact WebKit target discovery and stale-target rejection, (4) app install/reset/isolation, then (5) simulator services and host-bound XCTest/WDA features. <code>OBS</code> and <code>BIDI</code> remain broad contract families whose implementation dependency depends on their exact entries. A group is not closed by one representative success; every row still needs a disposition, and a barrier must name the missing API/service and evidence.
 
 ## Source manifest and extraction boundaries
 
@@ -198,7 +280,7 @@ for (const key of sorted(records.keys())) {
   const evidence = status === 'L' ? `${httpCases[handler]}; ${info[notes[handler]]}` : status === 'U' ? `[scoped-search rejection](src/index.ts#L220-L245), [base dispatch](https://github.com/appium/appium/blob/${baseSha}/packages/base-driver/lib/basedriver/commands/find.ts)` : 'Not audited';
   if (status === 'L' && (!httpCases[handler] || !info[notes[handler]])) throw new Error(`Missing live evidence for ${key}`);
   const labels = [r.base && `B (${r.family}): \`${r.base}\``, r.xcu && `X: \`${r.xcu}\``, r.doc && `D: \`${r.doc}\``].filter(Boolean).join('; ');
-  row('HTTP', `\`${esc(key)}\``, status, `${labels}; ${evidence}`);
+  row('HTTP', `\`${esc(key)}\``, status, `${labels}; ${evidence}`, {url:r.url, handler});
 }
 add(`
 ## XCUITest execute methods
@@ -339,7 +421,10 @@ Extraction is limited to level-three headings under \`Events\` checked against t
 `);
 add('\n## Counts and regeneration\n');
 add('Counts are catalog rows, not a feature-coverage percentage, compatibility score, or count of independent tests: aliases, different surface kinds and repeated underlying behavior are not comparable. Overlap HTTP registrations are counted once. Status totals include target-only and generic surface rows separately as shown. Run `node generate-compatibility-inventory.cjs` from the repository root with Node compatible with package.json (this audit used Node 22.24.0), installed dependencies matching package-lock.json, and a working GitHub CLI with access to the public GitHub API. It reads the nine remote sources in the manifest, local package metadata/compiled maps and the lockfile; it writes only this document. It does not run tests, touch a device, contact any other network source, or install dependencies. Generation aborts on dependency version mismatch, missing literal handlers or unsupported map-property syntax. Output is deterministic for identical pinned remote contents, installed package contents and generator; review baseline evidence separately when it changes.\n');
-add('| Section | Rows | L | P | U | ? |\n|---|---:|---:|---:|---:|---:|');
+add('| Backend group | Row assignments |\n|---|---:|');
+for (const [group, count] of Object.entries(groupCounts)) add(`| ${group} — ${groupNames[group]} | ${count} |`);
+add(`\nTotal catalog rows: ${Object.values(counts).reduce((sum, count) => sum + count.total, 0)}; total group assignments: ${Object.values(groupCounts).reduce((sum, count) => sum + count, 0)}; rows with multiple groups: ${multiGroupRows}.`);
+add('\n| Section | Rows | L | P | U | ? |\n|---|---:|---:|---:|---:|---:|');
 for (const [section,c] of Object.entries(counts)) add(`| ${section} | ${c.total} | ${c.L} | ${c.P} | ${c.U} | ${c['?']} |`);
 add(`\nHTTP composition: ${[...records.values()].filter(r=>r.base).length} base-map entries, ${[...records.values()].filter(r=>r.xcu).length} XCUITest-map entries, ${[...records.values()].filter(r=>r.base && r.xcu).length} B/X overlaps; ${documentedRoutes.length} HTTP documentation entries, ${[...records.values()].filter(r=>r.doc && !r.base && !r.xcu).length} documented-only. Capabilities extraction: ${caps.length} source rows, ${new Set(caps).size} unique IDs. Execute documentation headings: ${documented.length}; static map keys: ${mobile.length}.`);
 add(`\nEffective BaseDriver HTTP families (each row belongs to its winning assembled map): ${families.map(([family]) => `${family} ${[...records.values()].filter(r => r.family === family).length}`).join('; ')}. These are subsets of the HTTP total, not additional operations.`);

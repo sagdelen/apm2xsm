@@ -41,6 +41,17 @@ checker requires complete lifecycles and start-to-end durations of
 arbitrary W3C ticks, cancellations, Inspector navigation races, or stock
 XCUITest parity.
 
+The hosted stock-reference workflow also selects the fixture's Native Touch
+surface at launch, exposes its UIKit callback trace through the accessibility
+value, and sends W3C Actions through pinned Appium/XCUITest. It records an
+overlapping two-pointer sequence with unequal lifetimes and a survivor move,
+then a separate `pointerCancel` sequence. The report preserves the exact
+actions, accepted/error responses, UIKit phases, contact identities, timestamps
+and active-contact sets. A completed command is not assumed to produce the
+requested UIKit lifecycle; interpret the trace as the result. The hosted
+workflow uses iOS 26.5/Xcode 26.6, not the x86sim iOS 27.2 runtime, and this
+reference evidence does not establish parity by itself.
+
 ## Mixed contact lifetimes (experimental engine)
 
 `mixed-contacts.patch` targets x86sim 0.12.8 at commit
